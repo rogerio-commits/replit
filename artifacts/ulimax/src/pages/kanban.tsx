@@ -94,6 +94,36 @@ function formatDate(dateStr: string | null | undefined) {
   return new Date(dateStr).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 }
 
+/**
+ * A data que importa depende da fase: uma obra em produção não está esperando
+ * o fim do projeto, e uma em instalação não está esperando a produção. O
+ * cartão mostra UMA data — e diz qual é, porque data sem rótulo não informa.
+ */
+function dataDaFase(p: ProjectItem): { rotulo: string; data: string; concluida: boolean } | null {
+  const opcoes: { rotulo: string; data?: string | null; final?: string | null }[] =
+    p.status === "a_iniciar"
+      ? [
+          { rotulo: "Medição", data: p.medicaoDate },
+          { rotulo: "Entrega prevista", data: p.endDate, final: p.finalDate },
+        ]
+      : p.status === "em_projeto" || p.status === "em_aprovacao"
+        ? [{ rotulo: "Fim do projeto", data: p.endDate, final: p.finalDate }]
+        : p.status === "em_producao"
+          ? [
+              { rotulo: "Fim da produção", data: p.producaoEndDate, final: p.producaoFinalDate },
+              { rotulo: "Fim do projeto", data: p.endDate, final: p.finalDate },
+            ]
+          : [
+              { rotulo: "Início da instalação", data: p.instalacaoStartDate },
+              { rotulo: "Fim da produção", data: p.producaoEndDate, final: p.producaoFinalDate },
+            ];
+
+  for (const o of opcoes) {
+    if (o.data) return { rotulo: o.rotulo, data: o.data, concluida: !!o.final };
+  }
+  return null;
+}
+
 // ── Shared Droppable Column Shell ─────────────────────────────────────────────
 
 function KanbanColumn({
@@ -151,31 +181,44 @@ function TaskCard({ task, isDragging = false }: { task: TaskItem; isDragging?: b
     )}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium leading-snug flex-1">{task.title}</p>
-        <GripVertical className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+        <span title="Arraste para mudar o andamento" className="shrink-0 mt-0.5">
+          <GripVertical className="h-4 w-4 text-muted-foreground" />
+        </span>
       </div>
       {task.description && <p className="text-xs text-muted-foreground line-clamp-2">{task.description}</p>}
       <div className="flex flex-wrap gap-1.5">
-        <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0", PRIORITY_COLORS[task.priority])}>
+        <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0", PRIORITY_COLORS[task.priority])}
+          title={`Prioridade: ${PRIORITY_LABELS[task.priority]}`}>
           {PRIORITY_LABELS[task.priority]}
         </Badge>
         {task.projectName && (
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-primary/5 text-primary border-primary/20 max-w-[100px] truncate">
+          <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-primary/5 text-primary border-primary/20 max-w-[100px] truncate"
+            title={`Obra: ${task.projectName}`}>
             {task.projectName}
           </Badge>
         )}
       </div>
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        {task.assigneeName
-          ? <div className="flex items-center gap-1 text-[11px] text-muted-foreground"><User className="h-3 w-3" /><span className="truncate max-w-[90px]">{task.assigneeName}</span></div>
-          : <span />
-        }
-        {task.dueDate && (
-          <div className={cn("flex items-center gap-1 text-[11px]", overdue ? "text-red-600 font-medium" : "text-muted-foreground")}>
-            {overdue ? <AlertCircle className="h-3 w-3" /> : <CalendarDays className="h-3 w-3" />}
-            <span>{formatDate(task.dueDate)}</span>
-          </div>
-        )}
-      </div>
+      {(task.assigneeName || task.responsibleExternal) && (
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[10px] text-muted-foreground">Responsável</span>
+          <span className="flex items-center gap-1 text-[11px] text-foreground font-medium">
+            <User className="h-3 w-3 text-muted-foreground" />
+            <span className="truncate max-w-[110px]">{task.assigneeName ?? task.responsibleExternal}</span>
+          </span>
+        </div>
+      )}
+      {task.dueDate && (
+        <div className="flex items-baseline justify-between gap-2 border-t pt-1.5">
+          <span className="text-[10px] text-muted-foreground">Prazo</span>
+          <span
+            className={cn("flex items-center gap-1 text-[11px] tabular-nums font-medium", overdue ? "text-red-600" : "text-foreground")}
+            title={overdue ? `Prazo era ${formatDate(task.dueDate)} — já venceu` : `Prazo: ${formatDate(task.dueDate)}`}
+          >
+            {overdue ? <AlertCircle className="h-3 w-3" /> : <CalendarDays className="h-3 w-3 text-muted-foreground" />}
+            {formatDate(task.dueDate)}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -287,9 +330,16 @@ function ProjectCard({
   onConcluirData?: (field: "finalDate" | "producaoFinalDate") => void;
   onIr?: (href: string) => void;
 }) {
-  const overdue = project.endDate ? daysFromToday(project.endDate) < 0 : false;
+  const marco = dataDaFase(project);
+  const diasMarco = marco ? daysFromToday(marco.data) : null;
+  // Atrasada só enquanto a etapa não foi dada como concluída.
+  const overdue = marco !== null && !marco.concluida && diasMarco !== null && diasMarco < 0;
   const meta = farol ? FAROL_META[farol] : null;
   const pct = project.taskTotal > 0 ? Math.round((project.taskDone / project.taskTotal) * 100) : null;
+  const nomesEquipe = (project.participants ?? [])
+    .map((pt) => pt.memberName)
+    .filter(Boolean)
+    .join(", ");
   return (
     <div data-testid={`kanban-card-project-${project.id}`} className={cn(
       "bg-card border rounded-lg p-3 space-y-2 shadow-sm select-none cursor-pointer",
@@ -298,9 +348,17 @@ function ProjectCard({
     )}>
       {/* nome + farol */}
       <div className="flex items-start gap-2">
-        {meta && <span className={cn("h-2.5 w-2.5 rounded-full shrink-0 mt-1.5", meta.dot)} title={meta.label} />}
+        {meta && (
+          <span
+            className={cn("h-2.5 w-2.5 rounded-full shrink-0 mt-1.5", meta.dot)}
+            title={`Situação da obra: ${meta.label}`}
+            aria-label={`Situação da obra: ${meta.label}`}
+          />
+        )}
         <p className="text-sm font-medium leading-snug flex-1">{project.name}</p>
-        <GripVertical className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+        <span title="Arraste para mudar a fase da obra" className="shrink-0 mt-0.5">
+          <GripVertical className="h-4 w-4 text-muted-foreground" />
+        </span>
       </div>
 
       {/* o que esta obra está pedindo agora */}
@@ -312,38 +370,68 @@ function ProjectCard({
         </div>
       )}
 
-      {/* progresso das tarefas */}
-      {pct !== null && (
-        <div className="space-y-1">
-          <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
-          </div>
-          <p className="text-[10px] text-muted-foreground tabular-nums">{project.taskDone}/{project.taskTotal} tarefas</p>
+      {/* data da fase — com o nome da data, não só o número */}
+      {marco && (
+        <div className="flex items-baseline justify-between gap-2 border-t pt-1.5">
+          <span className="text-[10px] text-muted-foreground">{marco.rotulo}</span>
+          <span
+            className={cn(
+              "flex items-center gap-1 text-[11px] tabular-nums font-medium",
+              overdue ? "text-red-600" : marco.concluida ? "text-emerald-600" : "text-foreground",
+            )}
+            title={
+              marco.concluida
+                ? `${marco.rotulo}: etapa já concluída`
+                : overdue
+                  ? `${marco.rotulo}: previsto para ${formatDate(marco.data)}, ${-(diasMarco ?? 0)} dia(s) de atraso`
+                  : `${marco.rotulo}: previsto para ${formatDate(marco.data)}`
+            }
+          >
+            {overdue && <AlertCircle className="h-3 w-3" />}
+            {marco.concluida && <CheckSquare className="h-3 w-3" />}
+            {formatDate(marco.data)}
+            {overdue && <span className="font-normal">({-(diasMarco ?? 0)}d)</span>}
+          </span>
         </div>
       )}
 
-      {/* rodapé: material, equipe e prazo */}
+      {/* progresso das tarefas */}
+      {pct !== null && (
+        <div className="space-y-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[10px] text-muted-foreground">Tarefas concluídas</span>
+            <span className="text-[11px] text-muted-foreground tabular-nums font-medium">
+              {project.taskDone} de {project.taskTotal}
+            </span>
+          </div>
+          <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
+            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )}
+
+      {/* rodapé: material e quem está na obra */}
       <div className="flex items-center gap-2 pt-0.5">
         {project.materialType && (
-          <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+          <span
+            className="inline-flex items-center gap-1 text-[10px] text-muted-foreground"
+            title={`Material da obra: ${project.materialType === "madeira" ? "Madeira" : "Alumínio"}`}
+          >
             <span className={cn("h-1.5 w-1.5 rounded-full", project.materialType === "madeira" ? "bg-amber-600" : "bg-sky-600")} />
             {project.materialType === "madeira" ? "Madeira" : "Alumínio"}
           </span>
         )}
         {sinais && sinais.iniciais.length > 0 && (
-          <span className="flex -space-x-1.5">
-            {sinais.iniciais.slice(0, 3).map((ini, i) => (
-              <span key={i} className="h-5 w-5 rounded-full bg-muted border border-background grid place-items-center text-[9px] font-semibold text-muted-foreground">
-                {ini}
-              </span>
-            ))}
+          <span className="ml-auto flex items-center gap-1" title={`Equipe na obra: ${nomesEquipe}`}>
+            <span className="text-[10px] text-muted-foreground">Equipe</span>
+            <span className="flex -space-x-1.5">
+              {sinais.iniciais.slice(0, 3).map((ini, i) => (
+                <span key={i} className="h-5 w-5 rounded-full bg-muted border border-background grid place-items-center text-[9px] font-semibold text-muted-foreground">
+                  {ini}
+                </span>
+              ))}
+            </span>
           </span>
-        )}
-        {project.endDate && (
-          <div className={cn("ml-auto flex items-center gap-1 text-[11px] tabular-nums", overdue ? "text-red-600 font-medium" : "text-muted-foreground")}>
-            {overdue ? <AlertCircle className="h-3 w-3" /> : <CalendarDays className="h-3 w-3" />}
-            <span>{formatDate(project.endDate)}</span>
-          </div>
         )}
       </div>
     </div>

@@ -188,7 +188,9 @@ export default function ObraVisitas() {
                       {[v.objective, v.responsibleName].filter(Boolean).join(" · ") || "visita agendada"}
                     </p>
                   </div>
-                  <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">{fmtBr(v.date)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    visita <span className="font-semibold">{fmtBr(v.date)}</span>
+                  </span>
                   <ChevronRight className="h-4 w-4 text-muted-foreground/50 shrink-0" />
                 </div>
               ))}

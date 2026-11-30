@@ -189,7 +189,7 @@ export default function Prancheta() {
                               ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800/40"
                               : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800/40",
                           )}>
-                            {d < 0 ? `há ${-d}d` : d === 0 ? "hoje" : `em ${d}d`}
+                            {d < 0 ? `entrega atrasada ${-d}d` : d === 0 ? "entrega hoje" : `entrega em ${d}d`}
                           </span>
                         )}
                         <ChevronRight className="h-4 w-4 text-muted-foreground/50 shrink-0" />
