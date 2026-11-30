@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { DateWithDaysCalc } from "@/components/date-with-days-calc";
@@ -96,10 +97,11 @@ function formatDate(dateStr: string | null | undefined) {
 // ── Shared Droppable Column Shell ─────────────────────────────────────────────
 
 function KanbanColumn({
-  colId, label, color, bg, count, onAdd, children,
+  colId, label, color, bg, count, onAdd, emptyLabel = "Solte aqui", hideEmpty = false, children,
 }: {
   colId: string; label: string; color: string; bg: string;
-  count: number; onAdd: () => void; children: React.ReactNode;
+  count: number; onAdd: () => void; emptyLabel?: string; hideEmpty?: boolean;
+  children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: colId });
   return (
@@ -124,12 +126,12 @@ function KanbanColumn({
         )}
       >
         {children}
-        {count === 0 && (
+        {count === 0 && !hideEmpty && (
           <div className={cn(
             "flex-1 flex items-center justify-center text-xs text-muted-foreground/60 rounded-md border border-dashed mt-1 min-h-[80px]",
             isOver && "border-primary/40 text-primary/60"
           )}>
-            Solte aqui
+            {emptyLabel}
           </div>
         )}
       </div>
@@ -190,19 +192,100 @@ function DraggableTaskCard({ task, onOpen }: { task: TaskItem; onOpen: () => voi
 
 // ── Project Card ──────────────────────────────────────────────────────────────
 
+/** Classe do problema — alimenta os filtros de cima do painel. */
+type TipoAviso = "tarefa" | "rdo" | "data" | "arquitetura" | "visita";
+
+/**
+ * Um aviso no cartão. Além de dizer o que está errado, carrega a ação que
+ * resolve: a pessoa não precisa abrir a obra para dar baixa numa etapa.
+ */
+type AvisoObra = {
+  texto: string;
+  tom: "red" | "amber";
+  tipo: TipoAviso;
+  acao?:
+    | { kind: "concluir-data"; field: "finalDate" | "producaoFinalDate"; label: string; dias: number }
+    | { kind: "ir"; href: string; rotulo: string };
+};
+
 /** O que a obra está pedindo agora — lido do cartão, sem abrir o projeto. */
 type SinaisObra = {
-  avisos: { texto: string; tom: "red" | "amber" }[];
+  avisos: AvisoObra[];
+  /** Todos os tipos presentes, inclusive os que não couberam nos 3 avisos. */
+  tipos: Set<TipoAviso>;
+  /** Pior tom encontrado — ordena a coluna com o problema na frente. */
+  gravidade: 0 | 1 | 2; // 0 = sem problema, 1 = âmbar, 2 = vermelho
   iniciais: string[];
 };
 
+/**
+ * Selo de aviso. Quando o aviso tem ação, ele é um botão: datas abrem o
+ * "concluí hoje" ali mesmo, o resto leva para a tela que resolve.
+ */
+function SeloAviso({
+  aviso, onConcluirData, onIr,
+}: {
+  aviso: AvisoObra;
+  onConcluirData?: (field: "finalDate" | "producaoFinalDate") => void;
+  onIr?: (href: string) => void;
+}) {
+  const cls = cn(
+    "inline-flex items-center gap-1 text-[10px] font-semibold rounded-full px-1.5 py-0.5 border",
+    aviso.tom === "red"
+      ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800/40"
+      : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800/40",
+    aviso.acao && "hover:brightness-95 cursor-pointer",
+  );
+
+  // Impede que o clique no selo abra a obra ou inicie o arraste do cartão.
+  const trava = (e: React.SyntheticEvent) => { e.stopPropagation(); };
+
+  if (!aviso.acao) return <span className={cls}>{aviso.texto}</span>;
+
+  if (aviso.acao.kind === "ir") {
+    const { href } = aviso.acao;
+    return (
+      <button type="button" className={cls} onPointerDown={trava}
+        onClick={(e) => { trava(e); onIr?.(href); }}>
+        {aviso.texto}
+      </button>
+    );
+  }
+
+  const { field, label, dias } = aviso.acao;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className={cls} onPointerDown={trava} onClick={trava}>
+          {aviso.texto}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 p-3 space-y-2" onPointerDown={trava} onClick={trava}>
+        <p className="text-xs text-muted-foreground">
+          <strong className="text-foreground">{label}</strong> estava previsto para {dias === -1 ? "ontem" : `há ${-dias} dias`} e ainda não foi dado como concluído.
+        </p>
+        <Button size="sm" className="w-full h-8 text-xs gap-1.5"
+          onClick={(e) => { trava(e); onConcluirData?.(field); }}>
+          <CheckSquare className="h-3.5 w-3.5" />
+          Concluí hoje
+        </Button>
+        <p className="text-[10px] text-muted-foreground">
+          Se a data mudou, abra a obra e ajuste a previsão no Trilho de Fases.
+        </p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function ProjectCard({
-  project, farol, sinais, isDragging = false,
+  project, farol, sinais, isDragging = false, onConcluirData, onIr,
 }: {
   project: ProjectItem;
   farol?: FarolLevel;
   sinais?: SinaisObra;
   isDragging?: boolean;
+  onConcluirData?: (field: "finalDate" | "producaoFinalDate") => void;
+  onIr?: (href: string) => void;
 }) {
   const overdue = project.endDate ? daysFromToday(project.endDate) < 0 : false;
   const meta = farol ? FAROL_META[farol] : null;
@@ -224,17 +307,7 @@ function ProjectCard({
       {sinais && sinais.avisos.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {sinais.avisos.map((a) => (
-            <span
-              key={a.texto}
-              className={cn(
-                "inline-flex items-center gap-1 text-[10px] font-semibold rounded-full px-1.5 py-0.5 border",
-                a.tom === "red"
-                  ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800/40"
-                  : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800/40",
-              )}
-            >
-              {a.texto}
-            </span>
+            <SeloAviso key={a.texto} aviso={a} onConcluirData={onConcluirData} onIr={onIr} />
           ))}
         </div>
       )}
@@ -277,7 +350,16 @@ function ProjectCard({
   );
 }
 
-function DraggableProjectCard({ project, farol, sinais, onOpen }: { project: ProjectItem; farol?: FarolLevel; sinais?: SinaisObra; onOpen: () => void }) {
+function DraggableProjectCard({
+  project, farol, sinais, onOpen, onConcluirData, onIr,
+}: {
+  project: ProjectItem;
+  farol?: FarolLevel;
+  sinais?: SinaisObra;
+  onOpen: () => void;
+  onConcluirData: (field: "finalDate" | "producaoFinalDate") => void;
+  onIr: (href: string) => void;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `project-${project.id}` });
   return (
     <div
@@ -287,7 +369,8 @@ function DraggableProjectCard({ project, farol, sinais, onOpen }: { project: Pro
       style={{ opacity: isDragging ? 0 : 1 }}
       onClick={onOpen}
     >
-      <ProjectCard project={project} farol={farol} sinais={sinais} />
+      <ProjectCard project={project} farol={farol} sinais={sinais}
+        onConcluirData={onConcluirData} onIr={onIr} />
     </div>
   );
 }
@@ -397,6 +480,82 @@ function NewTaskDialog({ open, defaultStatus, onOpenChange }: {
   );
 }
 
+// ── Inline Task Composer ──────────────────────────────────────────────────────
+
+/**
+ * Criar tarefa sem sair do quadro: título, Enter, e o campo continua aberto
+ * para a próxima. O diálogo completo fica para quando houver prazo e
+ * responsável a definir.
+ */
+function ComposerTarefa({
+  status, projetoFixo, projetos, onFechar,
+}: {
+  status: TaskStatus;
+  projetoFixo: number | null;
+  projetos: ProjectItem[] | undefined;
+  onFechar: () => void;
+}) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const createTask = useCreateTask();
+  const [titulo, setTitulo] = useState("");
+  const [projetoId, setProjetoId] = useState<string>(
+    projetoFixo ? String(projetoFixo) : localStorage.getItem("ulimax:ultimo-projeto") ?? "",
+  );
+
+  const alvo = projetoFixo ?? (projetoId ? Number(projetoId) : null);
+
+  function criar() {
+    const t = titulo.trim();
+    if (!t || !alvo) return;
+    setTitulo("");
+    localStorage.setItem("ulimax:ultimo-projeto", String(alvo));
+    createTask.mutate({ data: { title: t, projectId: alvo, status, priority: "medium" } }, {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() }),
+      onError: () => {
+        setTitulo(t);
+        toast({ title: "Erro ao criar tarefa.", variant: "destructive" });
+      },
+    });
+  }
+
+  return (
+    <div className="bg-card border rounded-lg p-2 space-y-2 shadow-sm">
+      <Textarea
+        autoFocus
+        rows={2}
+        value={titulo}
+        onChange={(e) => setTitulo(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); criar(); }
+          if (e.key === "Escape") onFechar();
+        }}
+        placeholder="O que precisa ser feito?"
+        className="text-sm resize-none min-h-0 py-1.5"
+        data-testid={`composer-tarefa-${status}`}
+      />
+      {!projetoFixo && (
+        <Select value={projetoId} onValueChange={setProjetoId}>
+          <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Em qual obra?" /></SelectTrigger>
+          <SelectContent>
+            {projetos?.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      )}
+      <div className="flex items-center gap-1.5">
+        <Button size="sm" className="h-7 text-xs flex-1" onClick={criar}
+          disabled={!titulo.trim() || !alvo || createTask.isPending}>
+          Adicionar
+        </Button>
+        <Button size="sm" variant="ghost" className="h-7 text-xs px-2 text-muted-foreground" onClick={onFechar}>
+          Fechar
+        </Button>
+      </div>
+      {!alvo && <p className="text-[10px] text-muted-foreground">Escolha a obra para poder salvar.</p>}
+    </div>
+  );
+}
+
 // ── Tasks Board ───────────────────────────────────────────────────────────────
 
 function TasksBoard() {
@@ -407,6 +566,8 @@ function TasksBoard() {
   const [activeTask, setActiveTask] = useState<TaskItem | null>(null);
   const [detailTask, setDetailTask] = useState<TaskItem | null>(null);
   const [dialog, setDialog] = useState<{ open: boolean; status: TaskStatus }>({ open: false, status: "todo" });
+  // Coluna com o campo de criação em linha aberto
+  const [composer, setComposer] = useState<TaskStatus | null>(null);
   // Evita o "clique fantasma" que dispara logo após soltar um cartão arrastado
   const draggedRecentlyRef = useRef(false);
 
@@ -499,7 +660,17 @@ function TasksBoard() {
         <div className="flex gap-4 overflow-x-auto pb-6 flex-1">
           {TASK_COLUMNS.map((col) => (
             <KanbanColumn key={col.id} colId={col.id} label={col.label} color={col.color} bg={col.bg}
-              count={tasksByColumn[col.id].length} onAdd={() => setDialog({ open: true, status: col.id })}>
+              count={tasksByColumn[col.id].length}
+              onAdd={() => setComposer(col.id)}
+              hideEmpty={composer === col.id}>
+              {composer === col.id && (
+                <ComposerTarefa
+                  status={col.id}
+                  projetoFixo={filterProject !== "all" ? Number(filterProject) : null}
+                  projetos={projects}
+                  onFechar={() => setComposer(null)}
+                />
+              )}
               {tasksByColumn[col.id].map((t) => <DraggableTaskCard key={t.id} task={t} onOpen={() => openTask(t)} />)}
             </KanbanColumn>
           ))}
@@ -524,6 +695,8 @@ export function ProjectsBoard() {
   const [, navigate] = useLocation();
   const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
   const [filterMaterial, setFilterMaterial] = useState<string>("all");
+  // "Me mostre só o que está travado" — o painel inteiro responde a isto.
+  const [foco, setFoco] = useState<"todos" | "problema" | TipoAviso>("todos");
   // Evita o "clique fantasma" que dispara logo após soltar um cartão arrastado
   const draggedRecentlyRef = useRef(false);
 
@@ -565,25 +738,54 @@ export function ProjectsBoard() {
     }
 
     for (const p of projects ?? []) {
-      const avisos: SinaisObra["avisos"] = [];
+      const avisos: AvisoObra[] = [];
       const atrasadas = atrasadasPorObra.get(p.id) ?? 0;
-      if (atrasadas > 0) avisos.push({ texto: `${atrasadas} tarefa${atrasadas > 1 ? "s" : ""} atrasada${atrasadas > 1 ? "s" : ""}`, tom: "red" });
+      if (atrasadas > 0) {
+        avisos.push({
+          texto: `${atrasadas} tarefa${atrasadas > 1 ? "s" : ""} atrasada${atrasadas > 1 ? "s" : ""}`,
+          tom: "red", tipo: "tarefa",
+          acao: { kind: "ir", href: `/tasks?vencidas=1&projeto=${p.id}`, rotulo: "Ver tarefas" },
+        });
+      }
 
       const rdos = rdoPorObra.get(p.id) ?? 0;
-      if (rdos > 0) avisos.push({ texto: rdos === 1 ? "RDO pendente" : `${rdos} RDOs pendentes`, tom: "red" });
+      if (rdos > 0) {
+        avisos.push({
+          texto: rdos === 1 ? "RDO pendente" : `${rdos} RDOs pendentes`,
+          tom: "red", tipo: "rdo",
+          acao: { kind: "ir", href: `/projects/${p.id}`, rotulo: "Anexar RDO" },
+        });
+      }
 
       for (const od of overdueObraDates(p)) {
-        avisos.push({ texto: `${od.label} há ${-od.days}d`, tom: "red" });
+        avisos.push({
+          texto: `${od.label} há ${-od.days}d`,
+          tom: "red", tipo: "data",
+          acao: { kind: "concluir-data", field: od.field, label: od.label, dias: od.days },
+        });
       }
 
       if (p.status === "em_aprovacao") {
-        if (p.approvalStatus === "rejected") avisos.push({ texto: "Arquitetura reprovou", tom: "red" });
-        else if (!p.approvalStatus) avisos.push({ texto: "Aguardando arquitetura", tom: "amber" });
+        if (p.approvalStatus === "rejected") {
+          avisos.push({
+            texto: "Arquitetura reprovou", tom: "red", tipo: "arquitetura",
+            acao: { kind: "ir", href: `/projects/${p.id}`, rotulo: "Ver o que pediram" },
+          });
+        } else if (!p.approvalStatus) {
+          avisos.push({
+            texto: "Aguardando arquitetura", tom: "amber", tipo: "arquitetura",
+            acao: { kind: "ir", href: `/projects/${p.id}`, rotulo: "Registrar decisão" },
+          });
+        }
       }
 
       const dVisita = visitaProxima.get(p.id);
       if (dVisita !== undefined && dVisita <= 2) {
-        avisos.push({ texto: dVisita === 0 ? "Visita hoje" : dVisita === 1 ? "Visita amanhã" : `Visita em ${dVisita}d`, tom: "amber" });
+        avisos.push({
+          texto: dVisita === 0 ? "Visita hoje" : dVisita === 1 ? "Visita amanhã" : `Visita em ${dVisita}d`,
+          tom: "amber", tipo: "visita",
+          acao: { kind: "ir", href: "/obra?tab=visitas", rotulo: "Ver agenda" },
+        });
       }
 
       const iniciais = (p.participants ?? [])
@@ -591,10 +793,38 @@ export function ProjectsBoard() {
         .filter(Boolean)
         .map((nome) => nome.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase());
 
-      map.set(p.id, { avisos: avisos.slice(0, 3), iniciais });
+      const tipos = new Set(avisos.map((a) => a.tipo));
+      const gravidade: SinaisObra["gravidade"] = avisos.some((a) => a.tom === "red")
+        ? 2
+        : avisos.length > 0
+          ? 1
+          : 0;
+
+      // Vermelho primeiro: o cartão só mostra 3 selos e o que trava a obra
+      // precisa estar entre eles.
+      const ordenados = [...avisos].sort((a, b) => (a.tom === b.tom ? 0 : a.tom === "red" ? -1 : 1));
+
+      map.set(p.id, { avisos: ordenados.slice(0, 3), tipos, gravidade, iniciais });
     }
     return map;
   }, [projects, allTasks, allVisits]);
+
+  // Resumo do topo: quantas obras cada problema está travando. É a resposta
+  // para "por onde eu começo?" sem ler os seis blocos de coluna.
+  const resumo = useMemo(() => {
+    const base = { comProblema: 0, tarefa: 0, rdo: 0, data: 0, arquitetura: 0 };
+    for (const p of projects ?? []) {
+      if (filterMaterial !== "all" && p.materialType !== filterMaterial) continue;
+      const s = sinaisMap.get(p.id);
+      if (!s || s.gravidade === 0) continue;
+      base.comProblema += 1;
+      if (s.tipos.has("tarefa")) base.tarefa += 1;
+      if (s.tipos.has("rdo")) base.rdo += 1;
+      if (s.tipos.has("data")) base.data += 1;
+      if (s.tipos.has("arquitetura")) base.arquitetura += 1;
+    }
+    return base;
+  }, [projects, sinaisMap, filterMaterial]);
 
   const projectsByColumn = useMemo(() => {
     const map: Record<ProjectStatusId, ProjectItem[]> = {
@@ -603,14 +833,53 @@ export function ProjectsBoard() {
     };
     projects?.forEach((p) => {
       if (filterMaterial !== "all" && p.materialType !== filterMaterial) return;
+      const s = sinaisMap.get(p.id);
+      if (foco === "problema" && (!s || s.gravidade === 0)) return;
+      if (foco !== "todos" && foco !== "problema" && !s?.tipos.has(foco)) return;
       if (map[p.status as ProjectStatusId]) map[p.status as ProjectStatusId].push(p);
     });
+    // Dentro da coluna, quem está pegando fogo vem primeiro; depois o prazo
+    // mais apertado.
+    for (const col of Object.keys(map) as ProjectStatusId[]) {
+      map[col].sort((a, b) => {
+        const ga = sinaisMap.get(a.id)?.gravidade ?? 0;
+        const gb = sinaisMap.get(b.id)?.gravidade ?? 0;
+        if (ga !== gb) return gb - ga;
+        return (a.endDate ?? "9999-12-31").localeCompare(b.endDate ?? "9999-12-31");
+      });
+    }
     return map;
-  }, [projects, filterMaterial]);
+  }, [projects, filterMaterial, sinaisMap, foco]);
 
   function openProject(id: number) {
     if (draggedRecentlyRef.current) return;
     navigate(`/projects/${id}`);
+  }
+
+  /**
+   * Dá baixa numa etapa direto do cartão: grava a data final de hoje. É a
+   * informação que mais fica para trás no sistema — fazer isso custar um
+   * clique é o que mantém o painel confiável.
+   */
+  function concluirData(projectId: number, field: "finalDate" | "producaoFinalDate") {
+    const hoje = new Date().toISOString().slice(0, 10);
+    const rotulo = field === "finalDate" ? "Fim do projeto" : "Fim da produção";
+    const anterior = queryClient.getQueryData<ProjectItem[]>(getListProjectsQueryKey());
+
+    queryClient.setQueryData(getListProjectsQueryKey(), (old: ProjectItem[] | undefined) =>
+      old?.map((p) => (p.id === projectId ? { ...p, [field]: hoje } : p)),
+    );
+    updateProject.mutate({ id: projectId, data: { [field]: hoje } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        toast({ title: `${rotulo} registrado em hoje.` });
+      },
+      onError: () => {
+        queryClient.setQueryData(getListProjectsQueryKey(), anterior);
+        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        toast({ title: "Erro ao registrar a data.", variant: "destructive" });
+      },
+    });
   }
 
   function endDragCleanup() {
@@ -655,9 +924,49 @@ export function ProjectsBoard() {
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="flex items-center gap-3 shrink-0 mb-3">
+      <div className="flex flex-wrap items-center gap-2 shrink-0 mb-3">
+        {/* Por onde começar: cada chip filtra o painel para aquele problema. */}
+        {([
+          ["todos",       "Todas as obras", null],
+          ["problema",    "Com problema",   resumo.comProblema],
+          ["data",        "Datas vencidas", resumo.data],
+          ["tarefa",      "Tarefas atrasadas", resumo.tarefa],
+          ["rdo",         "RDO pendente",   resumo.rdo],
+          ["arquitetura", "Arquitetura",    resumo.arquitetura],
+        ] as const).map(([id, rotulo, n]) => {
+          const ativo = foco === id;
+          const vazio = n === 0;
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={vazio}
+              onClick={() => setFoco(id)}
+              data-testid={`chip-foco-${id}`}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                ativo
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : vazio
+                    ? "border-border/60 text-muted-foreground/50 cursor-default"
+                    : "border-border text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {rotulo}
+              {n !== null && (
+                <span className={cn(
+                  "tabular-nums rounded-full px-1.5 text-[10px] font-bold",
+                  ativo ? "bg-primary-foreground/20" : vazio ? "" : "bg-muted",
+                )}>
+                  {n}
+                </span>
+              )}
+            </button>
+          );
+        })}
+
         <Select value={filterMaterial} onValueChange={setFilterMaterial}>
-          <SelectTrigger className="w-44" data-testid="select-filter-material-projetos">
+          <SelectTrigger className="w-44 ml-auto" data-testid="select-filter-material-projetos">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -671,9 +980,18 @@ export function ProjectsBoard() {
       <div className="flex gap-4 overflow-x-auto pb-6 flex-1">
         {PROJECT_COLUMNS.map((col) => (
           <KanbanColumn key={col.id} colId={col.id} label={col.label} color={col.color} bg={col.bg}
-            count={projectsByColumn[col.id].length} onAdd={() => navigate("/projects?create=1")}>
+            count={projectsByColumn[col.id].length} onAdd={() => navigate("/projects?create=1")}
+            emptyLabel={foco === "todos" ? "Solte aqui" : "Nada aqui"}>
             {projectsByColumn[col.id].map((p) => (
-              <DraggableProjectCard key={p.id} project={p} farol={healthMap.get(p.id)?.level} sinais={sinaisMap.get(p.id)} onOpen={() => openProject(p.id)} />
+              <DraggableProjectCard
+                key={p.id}
+                project={p}
+                farol={healthMap.get(p.id)?.level}
+                sinais={sinaisMap.get(p.id)}
+                onOpen={() => openProject(p.id)}
+                onConcluirData={(field) => concluirData(p.id, field)}
+                onIr={(href) => navigate(href)}
+              />
             ))}
           </KanbanColumn>
         ))}

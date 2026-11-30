@@ -9,6 +9,8 @@ export interface OverdueObraDate {
   label: string; // "Fim do projeto" | "Fim da produção"
   date: string; // YYYY-MM-DD
   days: number; // negativo (dias de atraso)
+  /** Campo da data FINAL que, preenchido, encerra a etapa e tira do radar. */
+  field: "finalDate" | "producaoFinalDate";
 }
 
 interface ObraDatesProject {
@@ -28,6 +30,7 @@ export function overdueObraDates(p: ObraDatesProject): OverdueObraDate[] {
     estimada: string | null | undefined,
     final: string | null | undefined,
     label: string,
+    field: OverdueObraDate["field"],
   ) => {
     if (!estimada || final) return; // sem estimativa, ou já tem final = concluído
     let days: number;
@@ -36,10 +39,10 @@ export function overdueObraDates(p: ObraDatesProject): OverdueObraDate[] {
     } catch {
       return;
     }
-    if (!Number.isNaN(days) && days < 0) out.push({ label, date: estimada, days });
+    if (!Number.isNaN(days) && days < 0) out.push({ label, date: estimada, days, field });
   };
 
-  check(p.endDate, p.finalDate, "Fim do projeto");
-  check(p.producaoEndDate, p.producaoFinalDate, "Fim da produção");
+  check(p.endDate, p.finalDate, "Fim do projeto", "finalDate");
+  check(p.producaoEndDate, p.producaoFinalDate, "Fim da produção", "producaoFinalDate");
   return out;
 }

@@ -220,6 +220,7 @@ export default function ProjectDetail() {
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
   const [togglingTaskId, setTogglingTaskId] = useState<number | null>(null);
+  const [novaTarefa, setNovaTarefa] = useState("");
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
   const [isAddVisitOpen, setIsAddVisitOpen] = useState(false);
   const [selectedVisitId, setSelectedVisitId] = useState<number | null>(null);
@@ -489,6 +490,30 @@ export default function ProjectDetail() {
       },
       onError: () => toast({ title: "Erro ao criar tarefa", variant: "destructive" }),
     });
+  };
+
+  /**
+   * Criação em linha: digita o título, Enter, pronto — o campo fica aberto
+   * para a próxima. Quem precisa de prazo e responsável usa "Nova Atividade";
+   * a maioria só quer anotar o que falta fazer.
+   */
+  const criarTarefaRapida = () => {
+    const titulo = novaTarefa.trim();
+    if (!titulo) return;
+    setNovaTarefa("");
+    createTask.mutate(
+      { data: { title: titulo, projectId, status: "todo", priority: "medium" } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListTasksQueryKey({ projectId }) });
+          queryClient.invalidateQueries({ queryKey: getGetProjectStatsQueryKey(projectId) });
+        },
+        onError: () => {
+          setNovaTarefa(titulo);
+          toast({ title: "Erro ao criar tarefa", variant: "destructive" });
+        },
+      },
+    );
   };
 
   const toggleTaskDone = (task: { id: number; title: string; status: string; priority: string; description?: string | null; dueDate?: string | null }) => {
@@ -1285,22 +1310,16 @@ export default function ProjectDetail() {
         onClose={() => setSelectedVisitId(null)}
       />
 
-      {/* Tarefas da Equipe — o contador vive no título, sem faixa de cartões */}
-      <div className="flex items-baseline gap-2">
-        <h2 className="text-lg font-semibold">Tarefas da Equipe</h2>
-        {stats && (
-          <span className="text-sm text-muted-foreground">
-            {stats.done} de {stats.todo + stats.inProgress + stats.review + stats.done} concluídas
-          </span>
-        )}
-      </div>
-
-      {/* Tasks */}
+      {/* Tasks — o contador vive na descrição, sem título repetido acima */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap">
           <div className="mr-auto">
             <CardTitle>Tarefas da Equipe</CardTitle>
-            <CardDescription>Tarefas internas da equipe vinculadas a este projeto.</CardDescription>
+            <CardDescription>
+              {stats
+                ? `${stats.done} de ${stats.todo + stats.inProgress + stats.review + stats.done} concluídas nesta obra.`
+                : "Tarefas internas da equipe vinculadas a este projeto."}
+            </CardDescription>
           </div>
           {canEdit && project && (
             <BatchCreateTasks projects={[{ id: project.id, name: project.name }]} defaultProjectId={project.id} />
@@ -1423,6 +1442,27 @@ export default function ProjectDetail() {
             </div>
           ) : tasks && tasks.length > 0 ? (
             <div className="space-y-3">
+              {canEdit && (
+                <div className="flex items-center gap-2">
+                  <Plus className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <Input
+                    value={novaTarefa}
+                    onChange={(e) => setNovaTarefa(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") { e.preventDefault(); criarTarefaRapida(); }
+                      if (e.key === "Escape") setNovaTarefa("");
+                    }}
+                    placeholder="Anotar uma tarefa e dar Enter…"
+                    className="h-9 border-dashed"
+                    data-testid="input-tarefa-rapida"
+                  />
+                  {novaTarefa.trim() && (
+                    <Button size="sm" className="h-9 shrink-0" onClick={criarTarefaRapida} disabled={createTask.isPending}>
+                      Adicionar
+                    </Button>
+                  )}
+                </div>
+              )}
               {tasks.map((task) => (
                 <div
                   key={task.id}
@@ -1501,14 +1541,27 @@ export default function ProjectDetail() {
               ))}
             </div>
           ) : (
-            <div className="py-12 text-center flex flex-col items-center">
+            <div className="py-10 text-center flex flex-col items-center">
               <CheckSquare className="h-10 w-10 text-muted-foreground mb-3 opacity-20" />
               <p className="text-muted-foreground">Nenhuma tarefa ainda.</p>
               {canEdit && (
-                <Button size="sm" variant="outline" className="mt-3" onClick={() => setIsCreateTaskOpen(true)}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Criar primeira tarefa
-                </Button>
+                <div className="flex items-center gap-2 mt-4 w-full max-w-sm">
+                  <Input
+                    value={novaTarefa}
+                    onChange={(e) => setNovaTarefa(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") { e.preventDefault(); criarTarefaRapida(); }
+                      if (e.key === "Escape") setNovaTarefa("");
+                    }}
+                    placeholder="Primeira tarefa e Enter…"
+                    className="h-9 border-dashed"
+                    data-testid="input-tarefa-rapida-vazio"
+                  />
+                  <Button size="sm" className="h-9 shrink-0" onClick={criarTarefaRapida}
+                    disabled={!novaTarefa.trim() || createTask.isPending}>
+                    Adicionar
+                  </Button>
+                </div>
               )}
             </div>
           )}

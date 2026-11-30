@@ -193,6 +193,10 @@ export default function Tasks({ embedded = false }: { embedded?: boolean } = {})
     if (st && ["todo", "in_progress", "review", "done"].includes(st)) setStatusFilter(st);
     const resp = p.get("responsavel");
     if (resp && /^\d+$/.test(resp)) setAssigneeFilter(resp);
+    // Vem dos selos do painel de obras: "3 tarefas atrasadas" cai aqui já
+    // filtrado naquela obra.
+    const proj = p.get("projeto");
+    if (proj && /^\d+$/.test(proj)) setProjectFilter(proj);
     if (p.get("vencidas") === "1") setOverdueOnly(true);
     urlFiltersRef.current = true;
   }, [searchStr]);
