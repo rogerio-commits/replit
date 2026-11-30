@@ -3,11 +3,13 @@
 
 export type SystemRole = "gestor" | "gestor_obras" | "projetista_gestor" | "executor" | "observador";
 
-// Todo mundo entra pelo mesmo lugar: o painel com todas as obras. É a única
-// tela que responde "como estamos?" para qualquer papel.
+// Quase todo mundo entra pelo painel com todas as obras — é a tela que
+// responde "como estamos?". A exceção é o gestor de obras: o painel mostra
+// fases que não são dele (projeto, arquitetura, produção), então ele entra
+// direto na fila do que tem para fazer no campo.
 const HOME_BY_ROLE: Record<SystemRole, string> = {
   gestor: "/projects",
-  gestor_obras: "/projects",
+  gestor_obras: "/obra",
   projetista_gestor: "/projects",
   executor: "/projects",
   observador: "/projects",

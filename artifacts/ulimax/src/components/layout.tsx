@@ -142,8 +142,8 @@ export function Layout({ children }: LayoutProps) {
             {
               label: "Principal",
               items: [
-                { href: "/projects", label: "Obras", icon: Briefcase },
-                { href: "/obra", label: "Visitas e pendências", icon: HardHat },
+                { href: "/obra", label: "Meu dia na obra", icon: HardHat },
+                { href: "/projects", label: "Todas as obras", icon: Briefcase },
                 { href: "/calendario", label: "Calendário", icon: CalendarDays },
               ],
             },
@@ -180,7 +180,7 @@ export function Layout({ children }: LayoutProps) {
               {
                 label: "Obra",
                 items: [
-                  { href: "/obra", label: "Visitas e pendências", icon: HardHat },
+                  { href: "/obra", label: "Dia na obra", icon: HardHat },
                   { href: "/calendario", label: "Calendário", icon: CalendarDays },
                 ],
               },

@@ -6,12 +6,15 @@ import { NewVisitDialog } from "@/components/new-visit-dialog";
 import { useObraTabCounts, type TabCount } from "@/hooks/useObraTabCounts";
 import { cn } from "@/lib/utils";
 import { Dica } from "@/components/dica";
+import ObraHoje from "./obra-hoje";
 import ObraVisitas from "./obra-visitas";
 import ObraPendencias from "./obra-pendencias";
 import CentralObra from "./central-obra";
 
 // ── Obra ─────────────────────────────────────────────────────────────────────
-// Hub único da obra para o gestor de obras, em três abas:
+// Hub único da obra para o gestor de obras. A primeira aba responde "o que eu
+// faço?"; as outras três respondem "como está cada assunto":
+//   Hoje       = FILA ÚNICA de ações, cada linha começando pelo verbo
 //   Visitas    = programação do mês confirmada + sugeridas aguardando confirmação
 //   Pendências = tudo em que ele precisa atuar, dividido por assunto
 //   Operação   = instalações, assistência técnica e amostras
@@ -19,9 +22,9 @@ import CentralObra from "./central-obra";
 // o gestor ficava só em Visitas e não descobria o que esperava nas outras.
 // A aba ativa vem da URL (?tab=) para os atalhos caírem no lugar.
 
-const VALID = ["visitas", "pendencias", "operacao"];
-// Abas antigas (hoje/agenda) redirecionam para a nova casa do conteúdo.
-const LEGACY: Record<string, string> = { hoje: "visitas", agenda: "visitas" };
+const VALID = ["hoje", "visitas", "pendencias", "operacao"];
+// Aba antiga (agenda) redireciona para a nova casa do conteúdo.
+const LEGACY: Record<string, string> = { agenda: "visitas" };
 
 function TabBadge({ c }: { c: TabCount }) {
   if (c.count === 0) return null;
@@ -40,9 +43,9 @@ function TabBadge({ c }: { c: TabCount }) {
 export default function Obra() {
   const search = useSearch();
   const [, navigate] = useLocation();
-  const raw = new URLSearchParams(search).get("tab") ?? "visitas";
+  const raw = new URLSearchParams(search).get("tab") ?? "hoje";
   const mapped = LEGACY[raw] ?? raw;
-  const tab = VALID.includes(mapped) ? mapped : "visitas";
+  const tab = VALID.includes(mapped) ? mapped : "hoje";
   const counts = useObraTabCounts();
 
   return (
@@ -51,9 +54,9 @@ export default function Obra() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <HardHat className="h-7 w-7 text-primary" />
-            Obras
+            Meu dia na obra
           </h1>
-          <p className="text-muted-foreground mt-1">Suas obras num lugar — visitas, pendências e operação.</p>
+          <p className="text-muted-foreground mt-1">A fila do que você tem para fazer — de cima para baixo.</p>
         </div>
         <NewVisitDialog
           trigger={
@@ -67,35 +70,22 @@ export default function Obra() {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => navigate(`/obra?tab=${v}`)}>
-        <TabsList className="grid w-full grid-cols-3 sm:max-w-lg">
+        <TabsList className="grid w-full grid-cols-4 sm:max-w-xl">
+          <TabsTrigger value="hoje">O que fazer</TabsTrigger>
           <TabsTrigger value="visitas">Visitas <TabBadge c={counts.visitas} /></TabsTrigger>
           <TabsTrigger value="pendencias">Pendências <TabBadge c={counts.pendencias} /></TabsTrigger>
           <TabsTrigger value="operacao">Operação <TabBadge c={counts.operacao} /></TabsTrigger>
         </TabsList>
 
-        {/* O que espera nas outras abas — some quando não há nada lá. */}
+        {/* Para que serve cada aba — a primeira é a fila, as outras são as listas completas. */}
         <p className="mt-2 text-xs text-muted-foreground">
-          {tab === "visitas" && (counts.pendencias.count > 0 || counts.operacao.count > 0) && (
-            <>
-              Depois das visitas, veja{" "}
-              {counts.pendencias.count > 0 && (
-                <button className="text-primary hover:underline font-medium" onClick={() => navigate("/obra?tab=pendencias")}>
-                  {counts.pendencias.count} pendência{counts.pendencias.count !== 1 ? "s" : ""} para cobrar
-                </button>
-              )}
-              {counts.pendencias.count > 0 && counts.operacao.count > 0 && " e "}
-              {counts.operacao.count > 0 && (
-                <button className="text-primary hover:underline font-medium" onClick={() => navigate("/obra?tab=operacao")}>
-                  {counts.operacao.count} item{counts.operacao.count !== 1 ? "ns" : ""} de operação
-                </button>
-              )}
-              .
-            </>
-          )}
-          {tab === "pendencias" && "Cobranças, RDOs e datas de todas as obras — resolva e volte às visitas."}
+          {tab === "hoje" && "Tudo que pede ação, numa fila só. As outras abas mostram cada assunto por inteiro."}
+          {tab === "visitas" && "Programação do mês e obras que estão pedindo visita."}
+          {tab === "pendencias" && "Cobranças, RDOs e datas de todas as obras — inclusive o que ainda não virou fila."}
           {tab === "operacao" && "Instalações, assistência técnica e amostras — o pós-visita da obra."}
         </p>
 
+        <TabsContent value="hoje" className="mt-4"><ObraHoje /></TabsContent>
         <TabsContent value="visitas" className="mt-4"><ObraVisitas /></TabsContent>
         <TabsContent value="pendencias" className="mt-4"><ObraPendencias /></TabsContent>
         <TabsContent value="operacao" className="mt-4"><CentralObra embedded /></TabsContent>
