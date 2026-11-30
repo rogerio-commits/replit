@@ -1,18 +1,34 @@
 -- =============================================================================
--- SIMULAÇÃO — um mês de operação da Ulimax (setembro/2026)
+-- SIMULAÇÃO — um mês de operação da Ulimax
 -- =============================================================================
--- Popula o app com VOLUME de verdade para você sentir onde ele trava: 8 obras
--- em fases diferentes, ~45 tarefas (incluindo fornecedores externos), visitas
--- com e sem RDO, agenda de equipes, assistências e amostras.
+-- Popula o app com VOLUME de verdade para testar as telas: 8 obras em fases
+-- diferentes, ~30 tarefas (incluindo fornecedores externos), visitas com e sem
+-- RDO, agenda de equipes, assistências, amostras, observações e materiais.
 --
--- Tudo prefixado com "[SIM]" — o bloco de limpeza no final remove só isto,
--- sem tocar nos seus dados reais nem no seed antigo "[DEMO]".
+-- Tudo prefixado com "[SIM]". É RE-RODÁVEL: o bloco 0 apaga a simulação
+-- anterior antes de inserir de novo, sem tocar nos seus dados reais nem no
+-- seed antigo "[DEMO]".
 -- As datas são RELATIVAS a hoje (CURRENT_DATE): rodando em qualquer dia, os
 -- atrasos e alertas caem certo.
 --
--- Rode UMA vez no Supabase → SQL Editor.
+-- Rode no Supabase → SQL Editor. É uma transação: ou entra tudo, ou nada.
 -- =============================================================================
 BEGIN;
+
+-- 0) Limpa a simulação anterior (seguro mesmo na primeira vez) ----------------
+DELETE FROM installation_events   WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%')
+                                     OR assistencia_id IN (SELECT id FROM assistencia_tecnica WHERE client_name LIKE '[SIM]%');
+DELETE FROM sample_controls       WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+DELETE FROM project_materials     WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+DELETE FROM project_observations  WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+DELETE FROM visit_action_items    WHERE visit_id   IN (SELECT id FROM site_visits WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%'));
+DELETE FROM site_visits           WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+DELETE FROM task_comments         WHERE task_id    IN (SELECT id FROM tasks WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%'));
+DELETE FROM tasks                 WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+DELETE FROM project_members       WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+DELETE FROM projects              WHERE name LIKE '[SIM]%';
+DELETE FROM assistencia_tecnica   WHERE client_name LIKE '[SIM]%';
+DELETE FROM members               WHERE email LIKE 'sim.%@ulimax.test';
 
 -- 1) Equipe -------------------------------------------------------------------
 INSERT INTO members (name, role, email, team) VALUES
@@ -20,8 +36,7 @@ INSERT INTO members (name, role, email, team) VALUES
   ('[SIM] Bruno Projetista',   'Projetista',      'sim.bruno@ulimax.test',   'projetos'),
   ('[SIM] Carla Gestora Obras','Gestor de Obras', 'sim.carla@ulimax.test',   'tecnica'),
   ('[SIM] Diego Instalador',   'Instalador',      'sim.diego@ulimax.test',   'tecnica'),
-  ('[SIM] Elaine Compras',     'Suprimentos',     'sim.elaine@ulimax.test',  'projetos')
-ON CONFLICT (email) DO NOTHING;
+  ('[SIM] Elaine Compras',     'Suprimentos',     'sim.elaine@ulimax.test',  'projetos');
 
 -- 2) Obras — uma em cada fase, com datas coerentes ----------------------------
 INSERT INTO projects
@@ -212,28 +227,84 @@ JOIN (VALUES
   ON p.name = s.obra
 WHERE p.name LIKE '[SIM]%';
 
+-- 9) Observações nas obras (histórico de recado dentro do projeto) ------------
+INSERT INTO project_observations (project_id, text, author_name, created_at)
+SELECT p.id, o.texto, o.autor, NOW() + (o.dias || ' days')::interval
+FROM projects p
+JOIN (VALUES
+  ('[SIM] Cobertura Cedro',    'Cliente ligou pedindo montante mais fino no guarda-corpo. Combinado refazer o corte.', 'Ana Projetista',      -6),
+  ('[SIM] Residência Angelim', 'Desenho enviado à arquitetura por e-mail. Sem retorno até agora.',                     'Ana Projetista',      -6),
+  ('[SIM] Loft Peroba',        'Arquitetura reprovou o sentido de abertura. Bruno já está revisando.',                  'Carla Gestora Obras', -3),
+  ('[SIM] Edifício Sucupira',  'Anodização do lote 2 travada no fornecedor — risco de atrasar a instalação.',           'Elaine Compras',      -8),
+  ('[SIM] Casa Guanandi',      'Obra civil atrasada 1 semana; mestre pediu para segurar a entrega dos caixilhos.',      'Carla Gestora Obras', -12),
+  ('[SIM] Residência Imbuia',  'Infiltração na janela do living confirmada na visita. Vedação será refeita.',           'Carla Gestora Obras', -4)
+) AS o(obra, texto, autor, dias)
+  ON p.name = o.obra
+WHERE p.name LIKE '[SIM]%';
+
+-- 10) Controle de materiais ---------------------------------------------------
+INSERT INTO project_materials (project_id, name, unit, quantity, type, unit_price, date, notes, author_id)
+SELECT p.id, m.nome, m.un, m.qtd, m.tipo, m.preco,
+       (CURRENT_DATE + m.dias)::date, m.obs,
+       (SELECT id FROM members WHERE email = 'sim.elaine@ulimax.test')
+FROM projects p
+JOIN (VALUES
+  ('[SIM] Casa Guanandi',      'Perfil alumínio série 42',     'm',   180.0, 'entrada',  42.50, -22, 'Pedido 4471'),
+  ('[SIM] Casa Guanandi',      'Vidro duplo 4+12+4',           'm²',   36.5, 'entrada', 310.00, -18, NULL),
+  ('[SIM] Casa Guanandi',      'Perfil alumínio série 42',     'm',    35.0, 'saida',    42.50,  -6, 'Sobra devolvida ao estoque'),
+  ('[SIM] Edifício Sucupira',  'Chapa alumínio composto',      'm²',  240.0, 'entrada', 185.00, -28, 'Fachada ventilada'),
+  ('[SIM] Edifício Sucupira',  'Contramarco galvanizado',      'un',   96.0, 'entrada',  78.00, -25, NULL),
+  ('[SIM] Edifício Sucupira',  'Contramarco galvanizado',      'un',    4.0, 'saida',    78.00,  -2, 'Fora de esquadro — refazer'),
+  ('[SIM] Residência Imbuia',  'Madeira cumaru aparelhada',    'm³',    3.2, 'entrada', 8900.00, -46, NULL),
+  ('[SIM] Residência Imbuia',  'Borracha EPDM 12mm',           'm',    60.0, 'estoque',  12.00,  -1, 'Aguardando Vedatec'),
+  ('[SIM] Apartamento Jatobá', 'Ferragem importada — kit',     'un',   12.0, 'estoque', 540.00,  -2, 'Em cotação')
+) AS m(obra, nome, un, qtd, tipo, preco, dias, obs)
+  ON p.name = m.obra
+WHERE p.name LIKE '[SIM]%';
+
 COMMIT;
+
+-- =============================================================================
+-- Conferência
+-- =============================================================================
+SELECT 'obras [SIM]'      AS item, count(*) FROM projects WHERE name LIKE '[SIM]%'
+UNION ALL SELECT 'equipe [SIM]',    count(*) FROM members  WHERE email LIKE 'sim.%@ulimax.test'
+UNION ALL SELECT 'tarefas',         count(*) FROM tasks       WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%')
+UNION ALL SELECT 'tarefas atrasadas', count(*) FROM tasks     WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%') AND status <> 'done' AND due_date < to_char(CURRENT_DATE,'YYYY-MM-DD')
+UNION ALL SELECT 'visitas',         count(*) FROM site_visits WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%')
+UNION ALL SELECT 'visitas sem RDO', count(*) FROM site_visits WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%') AND report_file_key IS NULL AND date <= to_char(CURRENT_DATE,'YYYY-MM-DD')
+UNION ALL SELECT 'eventos agenda',  count(*) FROM installation_events WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%')
+UNION ALL SELECT 'assistências',    count(*) FROM assistencia_tecnica WHERE client_name LIKE '[SIM]%'
+UNION ALL SELECT 'amostras',        count(*) FROM sample_controls     WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%')
+UNION ALL SELECT 'observações',     count(*) FROM project_observations WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%')
+UNION ALL SELECT 'materiais',       count(*) FROM project_materials    WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
 
 -- =============================================================================
 -- O que esperar depois de rodar
 -- =============================================================================
--- Dashboard ....... 8 projetos ativos, ~6 em atenção, ~8 tarefas atrasadas
--- Obras/Visitas ... 3 visitas futuras + obras pedindo visita (Imbuia, Guanandi)
--- Obras/Pendências. 3 RDOs faltando, 3 fornecedores para cobrar, datas vencidas
--- Calendário ...... 3 equipes com barras; 1 assistência aguardando equipe
--- Projeto ......... Loft Peroba mostra a arquitetura reprovada, com a nota
+-- Painel (home) .... 8 cartões com avisos: atrasos, RDO pendente, arquitetura
+-- Dashboard ........ 8 projetos ativos, ~6 em atenção, ~8 tarefas atrasadas
+-- Obras/Visitas .... 3 visitas futuras + obras pedindo visita (Imbuia, Guanandi)
+-- Obras/Pendências . 3 RDOs faltando, 3 fornecedores para cobrar, datas vencidas
+-- Calendário ....... 3 equipes com barras; 1 assistência aguardando equipe
+-- Projeto .......... Loft Peroba mostra a arquitetura reprovada, com a nota
 -- =============================================================================
 
 -- =============================================================================
--- LIMPEZA — apaga SÓ a simulação (rode este bloco quando quiser recomeçar)
+-- LIMPEZA — apaga SÓ a simulação (rode quando quiser o app vazio de novo)
 -- =============================================================================
 -- BEGIN;
--- DELETE FROM installation_events WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
--- DELETE FROM sample_controls     WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
--- DELETE FROM site_visits         WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
--- DELETE FROM tasks               WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
--- DELETE FROM project_members     WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
--- DELETE FROM projects            WHERE name  LIKE '[SIM]%';
--- DELETE FROM assistencia_tecnica WHERE client_name LIKE '[SIM]%';
--- DELETE FROM members             WHERE email LIKE 'sim.%@ulimax.test';
+-- DELETE FROM installation_events   WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%')
+--                                      OR assistencia_id IN (SELECT id FROM assistencia_tecnica WHERE client_name LIKE '[SIM]%');
+-- DELETE FROM sample_controls       WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+-- DELETE FROM project_materials     WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+-- DELETE FROM project_observations  WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+-- DELETE FROM visit_action_items    WHERE visit_id   IN (SELECT id FROM site_visits WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%'));
+-- DELETE FROM site_visits           WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+-- DELETE FROM task_comments         WHERE task_id    IN (SELECT id FROM tasks WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%'));
+-- DELETE FROM tasks                 WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+-- DELETE FROM project_members       WHERE project_id IN (SELECT id FROM projects WHERE name LIKE '[SIM]%');
+-- DELETE FROM projects              WHERE name LIKE '[SIM]%';
+-- DELETE FROM assistencia_tecnica   WHERE client_name LIKE '[SIM]%';
+-- DELETE FROM members               WHERE email LIKE 'sim.%@ulimax.test';
 -- COMMIT;
