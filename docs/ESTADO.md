@@ -1,17 +1,67 @@
 # Ulimax Projetos — Estado do Produto
 
 > Documento de continuidade: o que o app é hoje, decisões tomadas e pendências.
-> Atualizar junto com entregas grandes. Última atualização: 2026-08-04 (fila única em Obras/Hoje).
+> Atualizar junto com entregas grandes. Última atualização: 2026-12-08 (fila única `/fila` + menu enxuto).
+
+## A fila única (`/fila`) — a tela inicial de todos
+
+A mesma pergunta — *"o que eu preciso fazer?"* — era respondida por **quatro telas** com
+regras diferentes: `meu-dia.tsx`, `prancheta.tsx` ("Precisa de você"), o radar "Onde focar
+agora" do `dashboard.tsx` e a aba "O que fazer" do hub de obras. Quatro implementações da
+mesma ideia é o que fazia ninguém saber onde olhar. Agora é **uma** tela (`pages/fila.tsx`):
+o que muda por papel é a **FONTE**, não o formato.
+
+EXTINTOS: `meu-dia.tsx`, `prancheta.tsx`, `obra-hoje.tsx`, `components/minhas-atividades.tsx`
+(`/meu-dia` e `/prancheta` redirecionam para `/fila`).
+
+Cada linha: **VERBO** da ação — onde (obra/cliente/pessoa/tarefa) · por quê · selo de prazo ·
+botão que resolve sem sair da fila. Numeração corrida: a fila tem ordem.
+
+| Bloco | O que entra |
+|---|---|
+| **Para hoje** | visita de hoje, AT agendada hoje, instalação que começa hoje, tarefa minha com prazo hoje |
+| **Atrasado** | RDO faltando, data de etapa vencida sem a final, fornecedor em atraso, pessoa com tarefas vencidas, amostra/AT estourada, obra sem visita há 30d+, projeto reprovado, medição a fechar |
+| **Programar** (7d) | amostra a preparar, instalação a montar, aprovação a cobrar, tarefa minha vencendo |
+
+| Fonte | Quem vê |
+|---|---|
+| minhas tarefas | qualquer papel com membro cadastrado (match por e-mail) |
+| campo (visita/RDO/AT/amostra/data/instalação) | gestor, gestor_obras |
+| projeto/desenho (reprovado/desenho/aprovação/medição) | gestor, executor (só onde é participante), projetista_gestor |
+| cobrança (fornecedor, equipe) | gestor, gestor_obras |
+
+Ações na linha: **Concluir** (tarefa, otimista), **Concluí hoje** (grava `finalDate`/
+`producaoFinalDate`, otimista), **Anexar RDO**, **Cobrar** (WhatsApp com mensagem pronta),
+**Agendar** (visita). No pé: atalhos para as listas completas, incl. `/projects?equipe=<id>`
+("minhas obras", herdou o lugar do "Meus projetos" da Prancheta).
+
+Observador não tem ação atribuída: a fila mostra aviso de leitura e manda ao painel; a home
+dele é `/projects`.
+
+## Menu (2026-12-08)
+
+O gestor via **10 itens no mesmo nível** — trabalho do dia disputando espaço com configuração
+que se mexe uma vez por ano. Agora: o que se usa todo dia na superfície, o resto num grupo
+**"Mais"** recolhido (lembra a escolha em `localStorage["ulimax:menu-mais"]`). **Nada foi
+removido** — só saiu do caminho. Ajuda e Tour saíram do menu para o pé da lateral.
+
+| Papel | Menu |
+|---|---|
+| **gestor** | O que fazer · Obras · Trabalho · Calendário · Equipe + *Mais* (Visitas e operação, Instalações, Dashboard, Pauta da reunião, Desempenho, Assistente, Templates, Campos personalizados, Automações, Auditoria) |
+| **gestor_obras** | O que fazer · Obras · Calendário + *Mais* (Visitas e operação, Instalações) |
+| **projetista_gestor** | O que fazer · Obras · Trabalho · Calendário + *Mais* (Dashboard) |
+| **executor (projetista)** | O que fazer · Obras · Calendário |
+| **observador** | Obras · Calendário |
 
 ## Visão por papel
 
-| Papel | Home | Menu | Ferramentas-chave |
-|---|---|---|---|
-| **gestor** | Painel de obras (`/projects`) | Meu Dia, Dashboard, Projetos, Trabalho · Obra: Obras, Calendário · Análises: Assistente, Desempenho · Configurações | Dashboard em 4 blocos (números do dia: ativos/atenção/tarefas atrasadas/entregas 30d → radar 'Onde focar agora' com lentes Por obra × Por assunto → comparativo por unidade → atividade recente; saíram Atrasadas por Responsável, rosca de status, Próximas Visitas e o mini-calendário), Desempenho (ciclo real + por unidade + Modo reunião), Ver como |
-| **gestor_obras** | **Meu dia na obra** (`/obra`, aba "O que fazer") — único papel que NÃO entra no painel de obras: o painel abre em fases que não são dele (projeto/arquitetura/produção) | Meu dia na obra, Todas as obras, Calendário, Ajuda | **Aba "O que fazer" (`obra-hoje.tsx`) = FILA ÚNICA numerada, cada linha começando pelo VERBO** (Ir à obra · Anexar o RDO · Registrar a data real · Cobrar o fornecedor · Cobrar a equipe · Entregar/Preparar a amostra · Agendar/Atender a assistência · Agendar a visita · Preparar/Começar a instalação), com onde (obra/cliente), por que, selo de prazo e o botão que resolve sem sair da fila (RDO, WhatsApp, Agendar, **Concluí hoje** = grava `finalDate`/`producaoFinalDate` otimista). 3 blocos na ordem do dia: Programado para hoje · Atrasado · Programar (7d). Resolve "não dá para saber o que ele tem que fazer": as outras 3 abas respondem *como está cada assunto*, não *o que fazer*. Hub com **contadores na aba** (vermelho = tem atraso, âmbar = aguardando; `hooks/useObraTabCounts.ts`). Hoje e Agenda EXTINTAS, conteúdo redistribuído: **Visitas** = programação do mês confirmada dia a dia (passadas esmaecidas + "depois deste mês") + painel de sugeridas aguardando confirmação (critério 10d/15d, botão Agendar, nº de itens p/ checar lá) · **Pendências** = UMA fila de decisão (não painéis): chips Atrasadas (padrão) / Vencem em 7 dias / Todas + lista ordenada por atraso, cada linha com a ação que resolve — Anexar RDO, Cobrar no WhatsApp (externos), abrir tarefas da pessoa, abrir a obra. Fontes: visita sem RDO, itens de plano (`/chase-items`), tarefas vencidas agrupadas por responsável, datas vencidas e a vencer (30d). `cobrancas.tsx` deixou de ser embutida (órfã) · **Operação** = instalações/AT/amostras. painel-obra.tsx e agenda.tsx órfãos de propósito |
-| **executor (projetista)** | Painel de obras (`/projects`) | Prancheta, Projetos, Calendário (Trabalho e Meu Dia FORA do menu desde 2026-08-05 — rotas seguem acessíveis p/ deep-links) | Prancheta = home única: Precisa de você + **Minhas Atividades** (absorvida do Meu Dia, componente `minhas-atividades.tsx`) + Projetos por fase; Trilho de Fases com edição inline |
-| **projetista_gestor** | Painel de obras (`/projects`) | Prancheta, Dashboard, Projetos, Trabalho, Calendário, Ajuda (Meu Dia fora do menu — Minhas Atividades vive na Prancheta) | Projetista com visão geral: tudo do executor + Dashboard e Trabalho (todas as obras); SEM as áreas administrativas do gestor (Equipe/Templates/Campos/Automações/Auditoria). Servidor: entra em requireExecutorOrGestor (edita qualquer projeto/tarefa, sem restrição de participante); requireGestor continua só p/ gestor. **Migração manual: `ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'projetista_gestor';`** |
-| **observador** | Painel de obras (`/projects`) | Dashboard, Projetos, Calendário | leitura |
+| Papel | Home | Ferramentas-chave |
+|---|---|---|
+| **gestor** | `/fila` | Dashboard enxugado (números do dia + comparativo por unidade + atividade recente; o radar "Onde focar agora" e o bloco Minhas Atividades foram para a fila), Desempenho (ciclo real + por unidade + Modo reunião), Ver como |
+| **gestor_obras** | `/fila` | Hub `/obra` = as **listas completas** por assunto, com contadores na aba (`hooks/useObraTabCounts.ts`): **Visitas** = programação do mês dia a dia + sugeridas (critério 10d/15d, botão Agendar) · **Pendências** = chips Atrasadas/7 dias/Todas, blocos Equipe/RDO/Datas, cada linha com a ação que resolve · **Operação** = instalações/AT/amostras. Quem responde "o que faço agora" é `/fila`; aqui é para ver um assunto por inteiro. `painel-obra.tsx`, `agenda.tsx` e `cobrancas.tsx` órfãos de propósito |
+| **executor (projetista)** | `/fila` | Fila restrita aos projetos em que é participante + suas tarefas; Trilho de Fases com edição inline |
+| **projetista_gestor** | `/fila` | Fila de projeto/desenho de TODAS as obras + Trabalho; SEM áreas administrativas. Servidor: `requireExecutorOrGestor` (edita qualquer projeto/tarefa); `requireGestor` só p/ gestor. **Migração manual: `ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'projetista_gestor';`** |
+| **observador** | `/projects` | leitura |
 
 ## Telas principais
 - **Projetos** (`/projects`): tabela enxuta (Farol, Projeto+selo de plano, Tarefas, Fase, Prior., Material, Entrega, Instalação) | visão **Kanban** (fases, drag). Filtros: busca, fase, prioridade, **material**, farol (+legenda "?"). Exporta **CSV** (todas as datas) e **PDF** (lista filtrada p/ impressão). Datas detalhadas vivem no Trilho/Agenda/CSV/PDF.

@@ -5,31 +5,23 @@ import {
   Briefcase, 
   CheckSquare, 
   Users,
-  Columns3,
   CalendarDays,
   LogOut,
   ChevronDown,
-  ClipboardList,
-  Wrench,
-  FlaskConical,
   BookOpen,
   Search,
-  GanttChartSquare,
   History,
-  Sun,
   Clock,
   Sparkles,
   Layers,
   Zap,
-  BarChart3,
   Settings2,
-  Package,
   Menu,
   Presentation,
   TrendingUp,
   HardHat,
   ClipboardCheck,
-  PencilRuler,
+  ListChecks,
   Eye,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -81,126 +73,87 @@ export function Layout({ children }: LayoutProps) {
   const alertCounts = useAlertCounts();
   const recentProjects = useRecentProjects();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // O grupo "Mais" começa fechado e lembra a escolha — quem precisa dele todo
+  // dia deixa aberto, quem não precisa nunca mais vê aqueles itens.
+  const [maisAberto, setMaisAberto] = useState(() => {
+    try { return localStorage.getItem("ulimax:menu-mais") === "1"; } catch { return false; }
+  });
+  function toggleMais() {
+    setMaisAberto((v) => {
+      try { localStorage.setItem("ulimax:menu-mais", v ? "0" : "1"); } catch { /* modo privado */ }
+      return !v;
+    });
+  }
 
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   type NavItem = { href: string; label: string; icon: React.ElementType; badge?: number; badgeDanger?: boolean };
+  type NavGroup = { label: string; items: NavItem[]; recolhivel?: boolean };
 
-  const dashboardItem: NavItem = {
-    href: "/dashboard",
-    label: "Dashboard",
-    icon: LayoutDashboard,
+  // ── O menu ────────────────────────────────────────────────────────────────
+  // Antes o gestor via 10 itens no mesmo nível e o trabalho do dia disputava
+  // espaço com configuração que se mexe uma vez por ano. Agora: o que se usa
+  // TODO DIA fica na superfície, e o resto vai para um grupo recolhido — nada
+  // foi removido, só saiu do caminho.
+  const filaItem: NavItem = {
+    href: "/fila",
+    label: "O que fazer",
+    icon: ListChecks,
     badge: alertCounts.total > 0 ? alertCounts.total : undefined,
     badgeDanger: alertCounts.danger > 0,
   };
+  const obrasItem: NavItem = { href: "/projects", label: "Obras", icon: Briefcase };
+  const calendarioItem: NavItem = { href: "/calendario", label: "Calendário", icon: CalendarDays };
+  const trabalhoItem: NavItem = { href: "/tasks", label: "Trabalho", icon: CheckSquare };
+  const campoItem: NavItem = { href: "/obra", label: "Visitas e operação", icon: HardHat };
+  const instalacoesItem: NavItem = { href: "/checklist", label: "Instalações", icon: ClipboardCheck };
 
-  const navGroups: { label: string; items: NavItem[] }[] =
+  const navGroups: NavGroup[] =
     role === "executor"
-      ? [
-          {
-            label: "Principal",
-            items: [
-              { href: "/projects", label: "Obras", icon: Briefcase },
-              { href: "/prancheta", label: "Minha Prancheta", icon: PencilRuler },
-            ],
-          },
-          {
-            label: "Obra",
-            items: [
-              { href: "/calendario", label: "Calendário", icon: CalendarDays },
-            ],
-          },
-          {
-            label: "Sistema",
-            items: [{ href: "/ajuda", label: "Ajuda", icon: BookOpen }],
-          },
-        ]
+      ? [{ label: "Principal", items: [filaItem, obrasItem, calendarioItem] }]
       : role === "projetista_gestor"
         ? [
+            { label: "Principal", items: [filaItem, obrasItem, trabalhoItem, calendarioItem] },
             {
-              label: "Principal",
-              items: [
-                { href: "/projects", label: "Obras", icon: Briefcase },
-                { href: "/prancheta", label: "Minha Prancheta", icon: PencilRuler },
-                dashboardItem,
-                { href: "/tasks", label: "Trabalho", icon: CheckSquare },
-              ],
-            },
-            {
-              label: "Obra",
-              items: [
-                { href: "/calendario", label: "Calendário", icon: CalendarDays },
-              ],
-            },
-            {
-              label: "Sistema",
-              items: [{ href: "/ajuda", label: "Ajuda", icon: BookOpen }],
+              label: "Mais",
+              recolhivel: true,
+              items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
             },
           ]
       : role === "gestor_obras"
         ? [
-            {
-              label: "Principal",
-              items: [
-                { href: "/obra", label: "Meu dia na obra", icon: HardHat },
-                { href: "/projects", label: "Todas as obras", icon: Briefcase },
-                { href: "/calendario", label: "Calendário", icon: CalendarDays },
-              ],
-            },
-            {
-              label: "Sistema",
-              items: [{ href: "/ajuda", label: "Ajuda", icon: BookOpen }],
-            },
+            { label: "Principal", items: [filaItem, obrasItem, calendarioItem] },
+            { label: "Mais", recolhivel: true, items: [campoItem, instalacoesItem] },
           ]
       : role === "observador"
-        ? [
-            {
-              label: "Principal",
-              items: [
-                { href: "/projects", label: "Obras", icon: Briefcase },
-                dashboardItem,
-                { href: "/calendario", label: "Calendário", icon: CalendarDays },
-              ],
-            },
-            {
-              label: "Sistema",
-              items: [{ href: "/ajuda", label: "Ajuda", icon: BookOpen }],
-            },
-          ]
+        ? [{ label: "Principal", items: [obrasItem, calendarioItem] }]
         : role === "gestor"
           ? [
               {
                 label: "Principal",
                 items: [
-                  { href: "/projects", label: "Obras", icon: Briefcase },
-                  dashboardItem,
-                  { href: "/tasks", label: "Trabalho", icon: CheckSquare },
-                ],
-              },
-              {
-                label: "Obra",
-                items: [
-                  { href: "/obra", label: "Dia na obra", icon: HardHat },
-                  { href: "/calendario", label: "Calendário", icon: CalendarDays },
-                ],
-              },
-              {
-                label: "Análises",
-                items: [
-                  { href: "/assistente", label: "Assistente", icon: Sparkles },
-                  { href: "/desempenho", label: "Desempenho", icon: TrendingUp },
-                ],
-              },
-              {
-                label: "Configurações",
-                items: [
+                  filaItem,
+                  obrasItem,
+                  trabalhoItem,
+                  calendarioItem,
                   { href: "/members", label: "Equipe", icon: Users },
+                ],
+              },
+              {
+                label: "Mais",
+                recolhivel: true,
+                items: [
+                  campoItem,
+                  instalacoesItem,
+                  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+                  { href: "/reuniao", label: "Pauta da reunião", icon: Presentation },
+                  { href: "/desempenho", label: "Desempenho", icon: TrendingUp },
+                  { href: "/assistente", label: "Assistente", icon: Sparkles },
+                  { href: "/templates", label: "Templates", icon: Layers },
+                  { href: "/campos-personalizados", label: "Campos personalizados", icon: Settings2 },
+                  { href: "/automacao", label: "Automações", icon: Zap },
                   { href: "/auditoria", label: "Auditoria", icon: History },
                 ],
-              },
-              {
-                label: "Sistema",
-                items: [{ href: "/ajuda", label: "Ajuda", icon: BookOpen }],
               },
             ]
           : [];
@@ -229,10 +182,23 @@ export function Layout({ children }: LayoutProps) {
           <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
             {navGroups.map((group) => (
               <div key={group.label} className="mb-2">
-                <div className="text-[10px] font-semibold text-sidebar-foreground/35 uppercase tracking-widest px-2 py-1.5">
-                  {group.label}
-                </div>
-                {group.items.map((item) => {
+                {group.recolhivel ? (
+                  <button
+                    onClick={toggleMais}
+                    aria-expanded={maisAberto}
+                    className="w-full flex items-center gap-1.5 text-[10px] font-semibold text-sidebar-foreground/35 uppercase tracking-widest px-2 py-1.5 hover:text-sidebar-foreground/70 transition-colors"
+                    title={maisAberto ? "Recolher" : `Mostrar ${group.items.length} itens de apoio e configuração`}
+                  >
+                    <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", !maisAberto && "-rotate-90")} />
+                    {group.label}
+                    {!maisAberto && <span className="normal-case tracking-normal font-normal">({group.items.length})</span>}
+                  </button>
+                ) : (
+                  <div className="text-[10px] font-semibold text-sidebar-foreground/35 uppercase tracking-widest px-2 py-1.5">
+                    {group.label}
+                  </div>
+                )}
+                {(group.recolhivel && !maisAberto ? [] : group.items).map((item) => {
                   const isActive = location === item.href || (item.href.length > 1 && location.startsWith(item.href));
                   const Icon = item.icon;
                   return (
@@ -305,13 +271,25 @@ export function Layout({ children }: LayoutProps) {
               <kbd className="text-[10px] bg-sidebar-border/30 px-1 rounded hidden lg:block">⌘K</kbd>
             </button>
           </div>
-          <button
-            onClick={openTour}
-            className="mx-3 mb-1 flex items-center gap-2 px-3 py-1.5 rounded-md text-xs text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors cursor-pointer w-[calc(100%-1.5rem)]"
-          >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            Tour rápido
-          </button>
+          {/* Ajuda e tour saíram do menu: não são trabalho, são apoio. */}
+          <div className="mx-3 mb-1 flex items-center gap-1">
+            <button
+              onClick={openTour}
+              className="flex-1 flex items-center gap-2 px-3 py-1.5 rounded-md text-xs text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              Tour rápido
+            </button>
+            <Link href="/ajuda">
+              <span
+                className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors cursor-pointer"
+                title="Manual do sistema"
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                Ajuda
+              </span>
+            </Link>
+          </div>
           <TourGuide />
           <CommandPalette />
           <UpdateNotifier />
@@ -421,10 +399,22 @@ export function Layout({ children }: LayoutProps) {
                   <nav className="flex-1 overflow-y-auto py-3 px-3">
                     {navGroups.map((group) => (
                       <div key={group.label} className="mb-2">
-                        <div className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-widest px-2 py-1.5">
-                          {group.label}
-                        </div>
-                        {group.items.map((item) => {
+                        {group.recolhivel ? (
+                          <button
+                            onClick={toggleMais}
+                            aria-expanded={maisAberto}
+                            className="w-full flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-widest px-2 py-1.5"
+                          >
+                            <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", !maisAberto && "-rotate-90")} />
+                            {group.label}
+                            {!maisAberto && <span className="normal-case tracking-normal font-normal">({group.items.length})</span>}
+                          </button>
+                        ) : (
+                          <div className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-widest px-2 py-1.5">
+                            {group.label}
+                          </div>
+                        )}
+                        {(group.recolhivel && !maisAberto ? [] : group.items).map((item) => {
                           const isActive = location === item.href || (item.href.length > 1 && location.startsWith(item.href));
                           const Icon = item.icon;
                           return (
@@ -461,6 +451,11 @@ export function Layout({ children }: LayoutProps) {
                       <p className="text-xs font-medium text-foreground truncate">{displayName}</p>
                       <p className="text-[11px] text-muted-foreground truncate">{user?.emailAddresses?.[0]?.emailAddress ?? ""}</p>
                     </div>
+                    <Link href="/ajuda" onClick={() => setMobileNavOpen(false)}>
+                      <span className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted transition-colors cursor-pointer">
+                        <BookOpen className="h-4 w-4" /> Ajuda
+                      </span>
+                    </Link>
                     <button
                       onClick={() => { setMobileNavOpen(false); openTour(); }}
                       className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted transition-colors"
