@@ -32,10 +32,10 @@ const steps = [
     icon: Sun,
     iconBg: "bg-amber-100 dark:bg-amber-900/30",
     iconColor: "text-amber-600 dark:text-amber-400",
-    title: "Meu Dia",
+    title: "O que fazer",
     description:
-      "Sua tela pessoal de trabalho. Reúne todas as tarefas atribuídas a você — as que vencem hoje, as atrasadas e as próximas. É o ponto de partida ideal para começar o dia.",
-    tip: "Acesse pelo primeiro item do menu lateral.",
+      "A fila única do sistema e a sua tela inicial. Reúne tudo que pede ação sua — visitas, RDOs, cobranças, datas a fechar e as suas tarefas — numa lista só, ordenada: atrasado primeiro, depois hoje, depois a semana.",
+    tip: "Cada linha começa pelo verbo da ação e tem o botão que resolve ali mesmo.",
   },
   {
     icon: LayoutDashboard,

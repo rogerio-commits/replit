@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useLocation } from "wouter";
-import { Briefcase, CheckSquare, Users, LayoutDashboard, Search, Loader2, HardHat, Wrench, CalendarPlus } from "lucide-react";
+import { Briefcase, CheckSquare, Users, LayoutDashboard, Search, Loader2, HardHat, Wrench, CalendarPlus, ListChecks } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -100,6 +100,12 @@ export function CommandPalette() {
       <CommandList>
         {!searching && (
           <CommandGroup heading="Páginas">
+            {role !== "observador" && (
+              <CommandItem onSelect={() => go("/fila")} className="gap-2">
+                <ListChecks className="h-4 w-4 text-muted-foreground" />
+                O que fazer
+              </CommandItem>
+            )}
             {(role === "gestor" || role === "observador" || !role) && (
               <CommandItem onSelect={() => go("/dashboard")} className="gap-2">
                 <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
@@ -109,7 +115,7 @@ export function CommandPalette() {
             {(role === "gestor" || role === "gestor_obras") && (
               <CommandItem onSelect={() => go("/obra")} className="gap-2">
                 <HardHat className="h-4 w-4 text-muted-foreground" />
-                Central da Obra
+                Obras — visitas e pendências
               </CommandItem>
             )}
             <CommandItem onSelect={() => go("/projects")} className="gap-2">

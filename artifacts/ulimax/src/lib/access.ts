@@ -3,22 +3,19 @@
 
 export type SystemRole = "gestor" | "gestor_obras" | "projetista_gestor" | "executor" | "observador";
 
-// Quase todo mundo entra pelo painel com todas as obras — é a tela que
-// responde "como estamos?". A exceção é o gestor de obras: o painel mostra
-// fases que não são dele (projeto, arquitetura, produção), então ele entra
-// direto na fila do que tem para fazer no campo.
+// Todo mundo que trabalha entra pela FILA: a única tela que responde "o que eu
+// preciso fazer?". O observador não tem ação atribuída, então entra no painel.
 const HOME_BY_ROLE: Record<SystemRole, string> = {
-  gestor: "/projects",
-  gestor_obras: "/obra",
-  projetista_gestor: "/projects",
-  executor: "/projects",
+  gestor: "/fila",
+  gestor_obras: "/fila",
+  projetista_gestor: "/fila",
+  executor: "/fila",
   observador: "/projects",
 };
 
 // Rotas permitidas por papel (gestor tem acesso total).
 const EXECUTOR_PREFIXES = [
-  "/prancheta",
-  "/meu-dia",
+  "/fila",
   "/tasks",
   "/kanban",
   "/projects",
@@ -30,11 +27,11 @@ const EXECUTOR_PREFIXES = [
 // Gestor de Obras: toda a operação (obra + projetos/tarefas), sem as áreas
 // administrativas (equipe, templates, automações, auditoria etc.).
 const GESTOR_OBRAS_PREFIXES = [
-  "/painel-obra",
+  "/fila",
   "/obra",
+  "/painel-obra",
   "/cobrancas",
   "/agenda",
-  "/meu-dia",
   "/tasks",
   "/kanban",
   "/projects",
@@ -49,8 +46,7 @@ const GESTOR_OBRAS_PREFIXES = [
 // Projetista Gestor: o dia a dia do projetista + a visão geral (Dashboard e
 // Trabalho de todas as obras), sem as áreas administrativas do gestor.
 const PROJETISTA_GESTOR_PREFIXES = [
-  "/prancheta",
-  "/meu-dia",
+  "/fila",
   "/dashboard",
   "/tasks",
   "/kanban",
@@ -61,6 +57,7 @@ const PROJETISTA_GESTOR_PREFIXES = [
 ];
 
 const OBSERVADOR_PREFIXES = [
+  "/fila",
   "/dashboard",
   "/projects",
   "/calendario",
@@ -69,16 +66,27 @@ const OBSERVADOR_PREFIXES = [
 
 // Caminhos antigos que redirecionam imediatamente — sempre liberados para o
 // redirect poder rodar (o destino é validado de novo pelo guard).
-// URLs antigos de AT/Amostras agora redirecionam para /obra — sempre liberar
-// para o <Redirect> poder rodar antes de qualquer RoleGate.
-const LEGACY_PATHS = ["/alertas", "/cobrancas", "/produtividade", "/access", "/portfolio", "/assistencia-tecnica", "/controle-amostras", "/gantt"];
+// /meu-dia e /prancheta foram absorvidos pela fila; /alertas, AT e Amostras
+// apontam para as telas que herdaram o conteúdo.
+const LEGACY_PATHS = [
+  "/meu-dia",
+  "/prancheta",
+  "/alertas",
+  "/cobrancas",
+  "/produtividade",
+  "/access",
+  "/portfolio",
+  "/assistencia-tecnica",
+  "/controle-amostras",
+  "/gantt",
+];
 
 function matchesAny(prefixes: string[], path: string): boolean {
   return prefixes.some((p) => path === p || path.startsWith(p + "/"));
 }
 
 export function homeForRole(role: string | undefined | null): string {
-  return HOME_BY_ROLE[(role as SystemRole) ?? "executor"] ?? "/meu-dia";
+  return HOME_BY_ROLE[(role as SystemRole) ?? "executor"] ?? "/fila";
 }
 
 export function canAccessRoute(role: string | undefined | null, path: string): boolean {

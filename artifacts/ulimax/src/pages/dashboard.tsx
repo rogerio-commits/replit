@@ -1,45 +1,29 @@
 import { useMemo } from "react";
-import { Link, useLocation } from "wouter";
-import { format, parseISO, isToday, isTomorrow, isPast } from "date-fns";
+import { Link } from "wouter";
+import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   useGetDashboardSummary,
   useListProjects,
-  useListAllSiteVisits,
   useGetRecentActivity,
   useListTasks,
-  useListMembers,
 } from "@workspace/api-client-react";
 import type {
   ListProjectsQueryResult,
   GetRecentActivityQueryResult,
 } from "@workspace/api-client-react";
-import { useAlerts } from "@/hooks/useAlerts";
-import { computeHealthMap, FAROL_META, attentionScore } from "@/lib/project-health";
-import { projectStatusLabel } from "@/lib/project-status";
-import { useCanEdit, useIsGestor } from "@/hooks/useAppUser";
+import { computeHealthMap, attentionScore } from "@/lib/project-health";
 import { OnboardingBanner } from "@/components/onboarding-banner";
 import { MaterialSplit } from "@/components/material-split";
-import { MinhasAtividades } from "@/components/minhas-atividades";
-import { FarolLegend } from "@/components/farol-legend";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Briefcase,
   AlertCircle,
-  Clock,
   CheckSquare,
-  ChevronRight,
-  MapPin,
-  Users,
   CalendarDays,
   Layers,
-  CheckCircle2,
-  Info,
-  UserX,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Project = ListProjectsQueryResult[number];
 type ActivityItem = GetRecentActivityQueryResult[number];
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -49,12 +33,6 @@ const ACTIVE_STATUSES = new Set([
 ]);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-function fmtDate(val?: string | null) {
-  if (!val) return null;
-  try { return format(parseISO(val), "dd/MM/yy", { locale: ptBR }); }
-  catch { return null; }
-}
 
 // Cada tipo de evento tem seu ícone e sua frase — a data vem do próprio
 // acontecimento (conclusão, início, aprovação), não da criação do registro.
@@ -84,73 +62,12 @@ function timeAgo(dateStr: string): string {
   } catch { return "—"; }
 }
 
-// ── Sub-components ────────────────────────────────────────────────────────────
-
-// Central de Alertas resumida: uma linha por ASSUNTO (tipo de alerta), com a
-// contagem e o link para a tela canônica — a lista item a item vive lá.
-const ALERT_GROUP_META: Record<string, { label: string; href: string }> = {
-  overdue_task:            { label: "Tarefas atrasadas",                href: "/tasks?vencidas=1" },
-  overdue_obra_date:       { label: "Datas de obra vencidas",           href: "/obra?tab=pendencias" },
-  overdue_installation:    { label: "Instalações atrasadas",            href: "/projects" },
-  overdue_sample:          { label: "Amostras atrasadas",               href: "/obra?tab=operacao" },
-  approaching_installation:{ label: "Instalações nos próximos 7 dias",  href: "/obra?tab=pendencias" },
-  approaching_sample:      { label: "Amostras vencendo",                href: "/obra?tab=operacao" },
-  stalled_project:         { label: "Projetos parados em A Iniciar",    href: "/projects" },
-  no_assignee:             { label: "Tarefas sem responsável",          href: "/tasks" },
-  stale_task:              { label: "Tarefas paradas há 7+ dias",       href: "/tasks" },
-  no_installation_date:    { label: "Projetos sem data de instalação",  href: "/projects" },
-};
-
-const SEVERITY_META = {
-  danger:  { label: "Críticos",     icon: AlertCircle, row: "bg-red-50 border-red-100 dark:bg-red-950/20 dark:border-red-900/30",       iconColor: "text-red-500",   chip: "bg-red-100 text-red-700" },
-  warning: { label: "Atenção",      icon: Clock,       row: "bg-amber-50 border-amber-100 dark:bg-amber-950/20 dark:border-amber-900/30", iconColor: "text-amber-500", chip: "bg-amber-100 text-amber-700" },
-  info:    { label: "Informativos", icon: Info,        row: "bg-muted/30 border-border",                                                  iconColor: "text-blue-500",  chip: "bg-blue-100 text-blue-700" },
-} as const;
-
 export default function Dashboard() {
   const { data: summary, isLoading: isSummaryLoading } = useGetDashboardSummary();
   const { data: projects, isLoading: isProjectsLoading } = useListProjects({});
-  const { data: siteVisits, isLoading: isVisitsLoading } = useListAllSiteVisits();
   const { data: activity, isLoading: isActivityLoading } = useGetRecentActivity();
   const { data: allTasks, isLoading: isTasksLoading } = useListTasks();
-  const { data: members } = useListMembers();
-  const allAlerts = useAlerts();
-  const canEdit = useCanEdit();
-  const isGestor = useIsGestor();
-  const [, navigate] = useLocation();
   const loading = isSummaryLoading || isProjectsLoading;
-
-  // Central de alertas — tudo, exceto os alertas pessoais ("tarefa para você")
-  const centralAlerts = useMemo(
-    () => allAlerts.filter(a => a.type !== "task_assigned_to_me"),
-    [allAlerts],
-  );
-  const alertCounts = useMemo(() => ({
-    danger:  centralAlerts.filter(a => a.severity === "danger").length,
-    warning: centralAlerts.filter(a => a.severity === "warning").length,
-    info:    centralAlerts.filter(a => a.severity === "info").length,
-  }), [centralAlerts]);
-  const actionableAlerts = alertCounts.danger + alertCounts.warning;
-
-  // Uma linha por assunto, ordenada por gravidade e volume.
-  const alertGroups = useMemo(() => {
-    const sevOrder: Record<string, number> = { danger: 0, warning: 1, info: 2 };
-    const map = new Map<string, { type: string; severity: "danger" | "warning" | "info"; count: number }>();
-    for (const a of centralAlerts) {
-      const g = map.get(a.type);
-      if (g) g.count += 1;
-      else map.set(a.type, { type: a.type, severity: a.severity, count: 1 });
-    }
-    return [...map.values()].sort(
-      (a, b) => sevOrder[a.severity] - sevOrder[b.severity] || b.count - a.count,
-    );
-  }, [centralAlerts]);
-
-  // Tarefas atrasadas por responsável
-  function scrollToAlerts(e: React.MouseEvent) {
-    e.preventDefault();
-    document.getElementById("central-alertas")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
 
   const total = projects?.length ?? 0;
 
@@ -210,7 +127,7 @@ export default function Dashboard() {
             </div>
           </Link>
 
-          <a href="#central-alertas" onClick={scrollToAlerts}>
+          <Link href="/fila">
             <div className="bg-card rounded-xl border border-border p-4 flex flex-col gap-1.5 cursor-pointer hover:border-primary/40 hover:shadow-sm transition-all h-full">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-muted-foreground">Precisam de atenção</span>
@@ -221,7 +138,7 @@ export default function Dashboard() {
               </div>
               <p className="text-xs text-muted-foreground">🔴 {farol.red} críticos · 🟡 {farol.yellow} atenção</p>
             </div>
-          </a>
+          </Link>
 
           <Link href="/tasks?vencidas=1">
             <div className="bg-card rounded-xl border border-border p-4 flex flex-col gap-1.5 cursor-pointer hover:border-primary/40 hover:shadow-sm transition-all h-full">
@@ -250,96 +167,6 @@ export default function Dashboard() {
           </Link>
         </div>
       )}
-
-      {/* ── Onde focar agora: um radar, duas lentes (por obra × por assunto) ── */}
-      {!loading && !isTasksLoading && (projects?.length ?? 0) > 0 && (
-        <div id="central-alertas" className="bg-card rounded-xl border border-border p-4 scroll-mt-4">
-          <div className="flex items-center gap-2 mb-3 flex-wrap">
-            <h2 className="text-sm font-semibold text-foreground">🚦 Onde focar agora</h2>
-            <FarolLegend />
-            <span className="flex items-center gap-1.5 text-[11px] font-semibold">
-              <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">🔴 {farol.red}</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">🟡 {farol.yellow}</span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">🟢 {farol.green}</span>
-            </span>
-            <Link href="/projects" className="ml-auto flex items-center gap-0.5 text-xs font-medium text-primary hover:underline">
-              Ver painel completo <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-4">
-            {/* Lente 1: quais obras abrir primeiro */}
-            <div>
-              <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-2">Por obra</h3>
-              {farol.attention.length === 0 ? (
-                <p className="text-sm text-muted-foreground flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Todos os projetos em dia.
-                </p>
-              ) : (
-                <div className="divide-y divide-border/60">
-                  {farol.attention.slice(0, 6).map((p) => {
-                    const h = farol.map.get(p.id)!;
-                    const meta = FAROL_META[h.level];
-                    return (
-                      <Link key={p.id} href={`/projects/${p.id}`}>
-                        <div className="flex items-center gap-2.5 py-2 px-1 -mx-1 rounded-md cursor-pointer hover:bg-muted/50 transition-colors">
-                          <span className={cn("h-2.5 w-2.5 rounded-full shrink-0", meta.dot)} />
-                          <span className="text-sm font-medium text-foreground truncate shrink-0 max-w-[180px]">{p.name}</span>
-                          <span className="text-xs text-muted-foreground truncate flex-1">{h.reasons.slice(0, 2).join(" · ")}</span>
-                          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                        </div>
-                      </Link>
-                    );
-                  })}
-                  {farol.attention.length > 6 && (
-                    <Link href="/projects">
-                      <p className="text-xs text-muted-foreground pt-2 cursor-pointer hover:text-primary transition-colors">
-                        +{farol.attention.length - 6} outro{farol.attention.length - 6 > 1 ? "s" : ""} — ver painel completo
-                      </p>
-                    </Link>
-                  )}
-                </div>
-              )}
-            </div>
-            {/* Lente 2: que tipo de pendência atacar/delegar */}
-            <div>
-              <h3 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-2">Por assunto</h3>
-              {alertGroups.length === 0 ? (
-                <p className="text-sm text-muted-foreground flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Nenhum alerta no momento.
-                </p>
-              ) : (
-                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-                  {alertGroups.map((g) => {
-                    const meta = ALERT_GROUP_META[g.type] ?? { label: g.type, href: "/projects" };
-                    const sev = SEVERITY_META[g.severity];
-                    const Icon = sev.icon;
-                    return (
-                      <Link key={g.type} href={meta.href}>
-                        <div className={cn(
-                          "flex items-center gap-2.5 rounded-lg px-3 py-2 border cursor-pointer hover:opacity-80 transition-opacity",
-                          sev.row,
-                        )}>
-                          <Icon className={cn("h-4 w-4 shrink-0", sev.iconColor)} />
-                          <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{meta.label}</p>
-                          <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0", sev.chip)}>
-                            {g.count}
-                          </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Minhas Atividades: o Meu Dia virou este bloco ── */}
-      <div className="max-w-3xl">
-        <MinhasAtividades />
-      </div>
 
       {/* ── Comparativo por unidade (Madeira × Alumínio) ── */}
       {!loading && <MaterialSplit />}

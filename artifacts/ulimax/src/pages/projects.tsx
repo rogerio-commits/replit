@@ -315,7 +315,12 @@ export default function Projects() {
   const [importResult, setImportResult] = useState<{ imported: number; errors: ImportError[] } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const importFileRef = useRef<HTMLInputElement>(null);
-  const [selectedMemberIds, setSelectedMemberIds] = useState<Set<number>>(new Set());
+  // ?equipe=<memberId> abre o painel já filtrado pela pessoa — é o que o link
+  // "minhas obras" da fila usa (herdou o lugar do "Meus projetos" da Prancheta).
+  const [selectedMemberIds, setSelectedMemberIds] = useState<Set<number>>(() => {
+    const raw = new URLSearchParams(searchStr).get("equipe");
+    return raw && /^\d+$/.test(raw) ? new Set([Number(raw)]) : new Set();
+  });
   const autoOpenedRef = useRef(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();

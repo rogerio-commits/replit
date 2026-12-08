@@ -147,26 +147,41 @@ const sections: Section[] = [
     ),
   },
   {
-    id: "prancheta",
-    title: "Minha Prancheta (projetista)",
+    id: "fila",
+    title: "O que fazer (a fila)",
     icon: Sun,
     isNew: true,
     content: (
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          É a tela inicial do <Strong>Projetista</Strong> e do <Strong>Projetista Gestor</Strong> — o dia
-          inteiro dele numa página só.
+          É a tela inicial de todos os papéis e a <Strong>única fila do sistema</Strong>. Antes, a mesma
+          pergunta — "o que eu preciso fazer?" — era respondida por quatro telas diferentes (Meu Dia,
+          Minha Prancheta, o radar do Dashboard e a aba do hub de obras). Agora é uma só: o que muda de
+          papel para papel é a <Strong>fonte</Strong>, não o formato.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Cada linha começa pelo <Strong>verbo da ação</Strong>, diz em qual obra e por quê, mostra o prazo
+          e traz o botão que resolve sem sair da fila.
         </p>
         <Table
-          headers={["Bloco", "O que mostra"]}
+          headers={["Bloco", "O que entra"]}
           rows={[
-            ["Precisa de você", "Cliente reprovou o desenho, fim do projeto vencendo, aguardando aprovação da arquitetura e medição já feita esperando avanço de fase"],
-            ["Minhas Atividades", "Suas tarefas abertas, com concluir, iniciar e adiar prazo na própria linha (o mesmo bloco que o Gestor vê no Meu Dia)"],
-            ["Meus projetos", "Os projetos em que você é participante, do prazo mais próximo ao mais distante: fase, data de entrega, progresso das tarefas e selo vermelho/âmbar quando a entrega está a 7 dias ou já venceu"],
-            ["Todos os projetos por fase", "Quantos projetos há em cada fase na empresa — clique para abrir a lista filtrada"],
+            ["Para hoje", "Visita marcada para hoje, assistência agendada para hoje, instalação que começa hoje e tarefa sua com prazo hoje"],
+            ["Atrasado", "RDO de visita já realizada sem relatório, data de etapa vencida sem a final registrada, fornecedor que não entregou, pessoa com tarefas vencidas, amostra e assistência estourando o prazo"],
+            ["Programar", "O que vence nos próximos 7 dias — amostra a preparar, instalação a montar, aprovação a cobrar"],
           ]}
         />
-        <Tip>Cada linha de "Precisa de você" abre o projeto direto no Trilho de Fases, onde a data se edita no lugar.</Tip>
+        <Table
+          headers={["Papel", "O que ele vê na fila"]}
+          rows={[
+            ["Gestor", "Tudo: campo, projeto, cobranças e as tarefas dele"],
+            ["Gestor de Obras", "Campo e cobranças: visitas, RDOs, instalações, assistências, amostras, datas de obra"],
+            ["Projetista Gestor", "Projeto e desenho de todas as obras, mais as tarefas dele"],
+            ["Projetista", "Só os projetos em que é participante, mais as tarefas dele"],
+            ["Observador", "Nada — acesso é de leitura; a fila manda ele para o painel de obras"],
+          ]}
+        />
+        <Tip>Botões que resolvem na linha: <Strong>Concluir</Strong> (tarefa), <Strong>Concluí hoje</Strong> (grava a data final da etapa), <Strong>Anexar RDO</Strong>, <Strong>Cobrar</Strong> (abre o WhatsApp com a mensagem pronta) e <Strong>Agendar</Strong> (visita). No pé da fila ficam os atalhos para as listas completas.</Tip>
       </div>
     ),
   },
@@ -774,8 +789,8 @@ const sections: Section[] = [
           rows={[
             ["Gestor", "Acesso total: criar, editar e excluir qualquer item, mais Equipe, Templates, Campos, Automações e Auditoria"],
             ["Gestor de Obras", "Opera tudo da obra em todos os projetos (Obras, calendário, assistência, amostras, tarefas) — sem áreas administrativas e sem excluir projetos. Home: Obras"],
-            ["Projetista Gestor", "O projetista com visão do todo: tudo do Projetista + Dashboard e Trabalho de todas as obras, e edita qualquer projeto (sem precisar ser participante). Sem as áreas administrativas. Home: Minha Prancheta"],
-            ["Projetista (Executor)", "Edita apenas projetos e tarefas em que é participante. Home: Minha Prancheta"],
+            ["Projetista Gestor", "O projetista com visão do todo: edita qualquer projeto (sem precisar ser participante) e vê o Trabalho de todas as obras. Sem as áreas administrativas. Home: O que fazer"],
+            ["Projetista (Executor)", "Edita apenas projetos e tarefas em que é participante. Home: O que fazer"],
             ["Observador", "Somente visualização — não pode criar ou editar"],
           ]}
         />
@@ -840,7 +855,7 @@ const sections: Section[] = [
           <p className="text-sm text-muted-foreground">Em <Strong>Tarefas → Criar em Lote</Strong> (também disponível na tela do projeto), cole uma lista com uma tarefa por linha. O sistema reconhece responsável e prazo automaticamente, ex.: <em>"Medir vão da janela - João - sexta"</em>.</p>
         </Subsection>
         <Subsection title="Andamento com 1 toque">
-          <p className="text-sm text-muted-foreground">No <Strong>Meu Dia</Strong>, cada tarefa tem o botão <Strong>▶ Iniciar</Strong> (avisa a equipe que você começou) e o <Strong>círculo</Strong> para concluir. Para adiar o prazo, use o ícone de calendário — sem abrir formulário nenhum.</p>
+          <p className="text-sm text-muted-foreground">Em <Strong>O que fazer</Strong>, cada tarefa sua tem o botão <Strong>Concluir</Strong> na própria linha. Para iniciar, adiar prazo ou comentar, clique na linha e use o painel da tarefa.</p>
         </Subsection>
         <Subsection title="Resumo de ontem (Gestores)">
           <p className="text-sm text-muted-foreground">No <Strong>Dashboard</Strong>, o cartão <Strong>Resumo de ontem</Strong> mostra o que a equipe concluiu, criou e movimentou no dia anterior — ótimo para a conversa rápida da manhã.</p>
@@ -889,7 +904,7 @@ const sections: Section[] = [
         <Subsection title="Navegação no telefone">
           <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
             <li>O menu lateral vira o botão <Strong>☰</Strong> no topo da tela.</li>
-            <li>Comece pelo <Strong>Meu Dia</Strong>: suas tarefas de hoje em uma lista só.</li>
+            <li>Comece por <Strong>O que fazer</Strong>: tudo que pede ação sua em uma fila só, de cima para baixo.</li>
             <li>Listas e formulários se reorganizam automaticamente para a tela estreita.</li>
           </ul>
         </Subsection>

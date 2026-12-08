@@ -11,12 +11,13 @@ interface HelpEntry {
 }
 
 export const NAV_HELP: Record<string, HelpEntry> = {
-  "/meu-dia": {
-    description: "Sua área pessoal de trabalho — concentra tudo que é seu para hoje.",
+  "/fila": {
+    description: "A fila única do sistema: tudo que pede ação sua, de cima para baixo.",
     tips: [
-      "Veja tarefas atribuídas a você que vencem hoje ou estão atrasadas",
-      "Marque tarefas como concluídas sem sair desta tela",
-      "Organize sua prioridade do dia de relance",
+      "Cada linha começa pelo verbo da ação — Ir à obra, Anexar o RDO, Concluir a tarefa",
+      "Resolva na própria linha: concluir, anexar, cobrar no WhatsApp, agendar visita",
+      "Três blocos: Para hoje, Atrasado e Programar (próximos 7 dias)",
+      "O que você vê depende do seu papel; as listas completas ficam no pé da página",
     ],
   },
   "/dashboard": {

@@ -23,6 +23,7 @@ import NotFound from "@/pages/not-found";
 // código quando é visitada. Isso tira do carregamento inicial bibliotecas
 // pesadas e específicas de página (jspdf/html2canvas no relatório, @uppy nos
 // anexos, @dnd-kit no kanban, react-markdown no assistente).
+const Fila = lazy(() => import("@/pages/fila"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const Projects = lazy(() => import("@/pages/projects"));
 const ProjectDetail = lazy(() => import("@/pages/project-detail"));
@@ -32,7 +33,6 @@ const Calendario = lazy(() => import("@/pages/calendario"));
 const Checklist = lazy(() => import("@/pages/checklist"));
 const Ajuda = lazy(() => import("@/pages/ajuda"));
 const Audit = lazy(() => import("@/pages/audit"));
-const MeuDia = lazy(() => import("@/pages/meu-dia"));
 const Templates = lazy(() => import("@/pages/templates"));
 const Automacao = lazy(() => import("@/pages/automacao"));
 const Obra = lazy(() => import("@/pages/obra"));
@@ -41,7 +41,6 @@ const Reuniao = lazy(() => import("@/pages/reuniao"));
 const Desempenho = lazy(() => import("@/pages/desempenho"));
 const Assistente = lazy(() => import("@/pages/assistente"));
 const RelatorioProjeto = lazy(() => import("@/pages/relatorio-projeto"));
-const Prancheta = lazy(() => import("@/pages/prancheta"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -235,6 +234,7 @@ function ProtectedRoutes() {
           <RoleGate>
           <Suspense fallback={<RoleLoading />}>
           <Switch>
+            <Route path="/fila" component={Fila} />
             <Route path="/dashboard" component={Dashboard} />
             <Route path="/projects" component={Projects} />
             <Route path="/projects/:id/relatorio" component={RelatorioProjeto} />
@@ -250,8 +250,8 @@ function ProtectedRoutes() {
             <Route path="/produtividade"><Redirect to="/projects" replace /></Route>
             <Route path="/gantt"><Redirect to="/tasks?tab=linha" replace /></Route>
             <Route path="/auditoria" component={Audit} />
-            <Route path="/meu-dia" component={MeuDia} />
-            <Route path="/prancheta" component={Prancheta} />
+            <Route path="/meu-dia"><Redirect to="/fila" replace /></Route>
+            <Route path="/prancheta"><Redirect to="/fila" replace /></Route>
             <Route path="/templates" component={Templates} />
             <Route path="/ajuda" component={Ajuda} />
             <Route path="/automacao" component={Automacao} />
