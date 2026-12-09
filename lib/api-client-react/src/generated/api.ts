@@ -20,6 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccessEntry,
+  AccessSummary,
   ActivityItem,
   AddProjectMemberInput,
   AddTagToTaskInput,
@@ -56,6 +58,7 @@ import type {
   InstallationEventInput,
   InstallationEventUpdate,
   Invite,
+  ListAccessEntriesParams,
   ListAssistenciaTecnicaParams,
   ListAttachmentsParams,
   ListAuditLogsParams,
@@ -7979,6 +7982,167 @@ export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListAuditLogsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListAccessSummaryUrl = () => {
+
+
+
+
+  return `/api/access-log/summary`
+}
+
+/**
+ * @summary Último acesso de cada participante do sistema (gestor only)
+ */
+export const listAccessSummary = async ( options?: RequestInit): Promise<AccessSummary[]> => {
+
+  return customFetch<AccessSummary[]>(getListAccessSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAccessSummaryQueryKey = () => {
+    return [
+    `/api/access-log/summary`
+    ] as const;
+    }
+
+
+export const getListAccessSummaryQueryOptions = <TData = Awaited<ReturnType<typeof listAccessSummary>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAccessSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccessSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccessSummary>>> = ({ signal }) => listAccessSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccessSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAccessSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof listAccessSummary>>>
+export type ListAccessSummaryQueryError = ErrorType<void>
+
+
+/**
+ * @summary Último acesso de cada participante do sistema (gestor only)
+ */
+
+export function useListAccessSummary<TData = Awaited<ReturnType<typeof listAccessSummary>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAccessSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAccessSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListAccessEntriesUrl = (params?: ListAccessEntriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/access-log?${stringifiedParams}` : `/api/access-log`
+}
+
+/**
+ * @summary Entradas no sistema, da mais recente para a mais antiga (gestor only)
+ */
+export const listAccessEntries = async (params?: ListAccessEntriesParams, options?: RequestInit): Promise<AccessEntry[]> => {
+
+  return customFetch<AccessEntry[]>(getListAccessEntriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAccessEntriesQueryKey = (params?: ListAccessEntriesParams,) => {
+    return [
+    `/api/access-log`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAccessEntriesQueryOptions = <TData = Awaited<ReturnType<typeof listAccessEntries>>, TError = ErrorType<void>>(params?: ListAccessEntriesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAccessEntries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccessEntriesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccessEntries>>> = ({ signal }) => listAccessEntries(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccessEntries>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAccessEntriesQueryResult = NonNullable<Awaited<ReturnType<typeof listAccessEntries>>>
+export type ListAccessEntriesQueryError = ErrorType<void>
+
+
+/**
+ * @summary Entradas no sistema, da mais recente para a mais antiga (gestor only)
+ */
+
+export function useListAccessEntries<TData = Awaited<ReturnType<typeof listAccessEntries>>, TError = ErrorType<void>>(
+ params?: ListAccessEntriesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAccessEntries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAccessEntriesQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

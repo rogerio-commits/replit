@@ -2075,6 +2075,46 @@ export const ListAuditLogsResponse = zod.array(ListAuditLogsResponseItem)
 
 
 /**
+ * @summary Último acesso de cada participante do sistema (gestor only)
+ */
+export const ListAccessSummaryResponseItem = zod.object({
+  "userId": zod.number(),
+  "email": zod.string(),
+  "nome": zod.string().nullable().describe('Nome do membro da equipe com este e-mail; nulo quando a conta não tem membro cadastrado.'),
+  "role": zod.enum(['gestor', 'executor', 'observador', 'gestor_obras', 'projetista_gestor']),
+  "contaCriadaEm": zod.string(),
+  "entradas": zod.number().describe('Quantas sessões distintas essa conta abriu desde que o log existe.'),
+  "ultimoAcesso": zod.string().nullable().describe('Última vez que a pessoa apareceu no sistema. Nulo = nunca entrou.'),
+  "primeiroAcesso": zod.string().nullable(),
+  "ultimoDispositivo": zod.string().nullable()
+})
+export const ListAccessSummaryResponse = zod.array(ListAccessSummaryResponseItem)
+
+
+/**
+ * @summary Entradas no sistema, da mais recente para a mais antiga (gestor only)
+ */
+export const listAccessEntriesQueryLimitDefault = 100;
+
+export const ListAccessEntriesQueryParams = zod.object({
+  "userId": zod.coerce.number().optional(),
+  "limit": zod.coerce.number().default(listAccessEntriesQueryLimitDefault)
+})
+
+export const ListAccessEntriesResponseItem = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "email": zod.string(),
+  "nome": zod.string().nullable(),
+  "role": zod.enum(['gestor', 'executor', 'observador', 'gestor_obras', 'projetista_gestor']),
+  "entrou": zod.string().describe('Quando a sessão começou.'),
+  "ultimaAtividade": zod.string().describe('Última vez que essa mesma sessão apareceu numa chamada da API.'),
+  "dispositivo": zod.string().nullable()
+})
+export const ListAccessEntriesResponse = zod.array(ListAccessEntriesResponseItem)
+
+
+/**
  * @summary List notifications for the current user
  */
 export const ListNotificationsResponseItem = zod.object({

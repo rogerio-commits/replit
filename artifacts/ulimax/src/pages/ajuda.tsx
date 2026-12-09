@@ -56,6 +56,7 @@ import {
   BellRing,
   Smartphone,
   HardHat,
+  LogIn,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -795,6 +796,41 @@ const sections: Section[] = [
           ]}
         />
         <Tip>O status de acesso indica se o membro já aceitou o convite (✅ Ativo) ou ainda não (📧 Pendente).</Tip>
+        <Tip>Cada cartão de membro com conta mostra o <Strong>último acesso</Strong> — o histórico completo fica em <Strong>Mais → Acessos</Strong>.</Tip>
+      </div>
+    ),
+  },
+  {
+    id: "acessos",
+    title: "Acessos — quem está usando o sistema",
+    icon: LogIn,
+    isNew: true,
+    content: (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Mostra quando cada pessoa entrou no sistema pela última vez. Serve para responder uma
+          pergunta só: a equipe está mesmo usando o que foi entregue a ela?
+        </p>
+        <Subsection title="Como acessar">
+          <p className="text-sm text-muted-foreground">
+            Menu lateral → <Strong>Mais</Strong> → <Strong>Acessos</Strong>. Só o gestor vê esta tela.
+          </p>
+        </Subsection>
+        <Table
+          headers={["O que você vê", "Para que serve"]}
+          rows={[
+            ["Entraram hoje", "Quem está no sistema agora"],
+            ["Sem entrar há mais de 15 dias", "Quem recebeu acesso e parou de usar — vale uma conversa"],
+            ["Contas nunca usadas", "Cadastro feito e pessoa nunca entrou: senha perdida, e-mail errado ou ninguém mostrou o sistema"],
+            ["Último acesso (por pessoa)", "Verde = entrou hoje ou ontem · âmbar = até um mês · vermelho = mais de um mês ou nunca"],
+            ["Clique na pessoa", "Abre o histórico de entradas dela, com dispositivo (celular ou computador)"],
+          ]}
+        />
+        <Tip>
+          O registro conta uma <Strong>entrada por sessão</Strong>, não por página aberta: quem entra
+          e fica usando o sistema a semana toda aparece com uma entrada e o acesso avançando. Acessos
+          anteriores à criação desta tela não existem no registro.
+        </Tip>
       </div>
     ),
   },

@@ -3,6 +3,7 @@ import { getAuth } from "@clerk/express";
 import { clerkClient } from "@clerk/express";
 import { db, usersTable, invitesTable } from "@workspace/db";
 import { eq, count } from "drizzle-orm";
+import { registrarAcesso } from "../lib/access-log";
 
 export type AppUserRole = "gestor" | "executor" | "observador" | "gestor_obras" | "projetista_gestor";
 
@@ -71,6 +72,19 @@ export async function requireAuth(
   }
 
   req.appUser = user as AppUser;
+
+  // Registra a passagem desta sessão pelo sistema. É de propósito que venha
+  // depois de o usuário estar resolvido e antes do next(): o log precisa do id
+  // e não pode ser disparado solto, porque em serverless a instância congela
+  // assim que a resposta sai. O próprio registrarAcesso cuida de não ir ao
+  // banco em toda requisição.
+  await registrarAcesso({
+    userId: user.id,
+    email: user.email,
+    sessionId: auth.sessionId ?? "",
+    userAgent: req.headers["user-agent"],
+  });
+
   next();
 }
 

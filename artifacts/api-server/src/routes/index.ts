@@ -30,6 +30,7 @@ import customFieldsRouter from "./custom-fields";
 import milestonesRouter from "./milestones";
 import burndownRouter from "./burndown";
 import chaseRouter from "./chase";
+import accessLogRouter from "./access-log";
 
 const router: IRouter = Router();
 
@@ -70,5 +71,6 @@ router.use(customFieldsRouter);
 router.use(milestonesRouter);
 router.use(burndownRouter);
 router.use(chaseRouter);
+router.use(accessLogRouter);
 
 export default router;

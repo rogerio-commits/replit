@@ -47,11 +47,43 @@ removido** — só saiu do caminho. Ajuda e Tour saíram do menu para o pé da l
 
 | Papel | Menu |
 |---|---|
-| **gestor** | O que fazer · Obras · Trabalho · Calendário · Equipe + *Mais* (Visitas e operação, Instalações, Dashboard, Pauta da reunião, Desempenho, Assistente, Templates, Campos personalizados, Automações, Auditoria) |
+| **gestor** | O que fazer · Obras · Trabalho · Calendário · Equipe + *Mais* (Visitas e operação, Instalações, Dashboard, Pauta da reunião, Desempenho, Assistente, Templates, Campos personalizados, Automações, Acessos, Auditoria) |
 | **gestor_obras** | O que fazer · Obras · Calendário + *Mais* (Visitas e operação, Instalações) |
 | **projetista_gestor** | O que fazer · Obras · Trabalho · Calendário + *Mais* (Dashboard) |
 | **executor (projetista)** | O que fazer · Obras · Calendário |
 | **observador** | Obras · Calendário |
+
+## Acessos (`/acessos`) — 2026-12-08
+
+Log de quem entra no sistema, para o gestor saber se a pessoa está mesmo usando.
+Fica no grupo **Mais** do menu do gestor (e no ⌘K); só gestor lê (`requireGestor`).
+
+- **Tabela `access_log`** (schema `lib/db/src/schema/access-log.ts`): **uma linha por
+  SESSÃO do Clerk**, não por requisição. `started_at` = a entrada; `last_seen_at` = a
+  última vez que aquela sessão apareceu numa chamada. A sessão do Clerk dura dias, então
+  uso diário contínuo gera UMA linha com `last_seen_at` avançando — é por isso que o número
+  principal da tela é "último acesso", não "último login".
+  **Migração manual (0022):** `CREATE TABLE access_log (...)` + índices
+  `(user_id, last_seen_at DESC)` e `(started_at DESC)`, `clerk_session_id` UNIQUE,
+  `user_id` FK → `users(id) ON DELETE CASCADE`.
+- **Quem grava:** `artifacts/api-server/src/lib/access-log.ts`, chamado pelo `requireAuth`
+  depois de resolver o usuário. Duas travas para não virar banco de requisições nem custar
+  latência: cache de 5 min por sessão **na instância** (corta a maioria das idas ao banco em
+  serverless) e `setWhere` no próprio UPSERT (`last_seen_at < now() - 5 min`, protege contra
+  várias instâncias). Falha ali **nunca** derruba a requisição — é observação, não regra.
+  É `await` de propósito: disparar solto não funciona em serverless, a instância congela
+  quando a resposta sai.
+- **Endpoints:** `GET /access-log/summary` (uma linha por conta, **inclusive quem nunca
+  entrou** — LEFT JOIN partindo de `users`, que é justamente o caso que o gestor precisa
+  ver; nome vem de `members` por e-mail) e `GET /access-log?userId=&limit=` (o log corrido).
+- **Tela:** três números que geram ação (entraram hoje / sem entrar há 15+ dias / contas
+  nunca usadas) + lista por pessoa com semáforo no último acesso, clique abre o histórico
+  de entradas daquela conta + "Entradas recentes" de todos (carrega só ao abrir).
+  O user-agent é reduzido a Celular/Tablet/Computador e guardado só nos primeiros 200
+  caracteres — o gestor quer saber "entrou do celular?", não impressão digital do aparelho.
+- **Equipe (`/members`):** cada cartão de membro com conta ganhou a linha "Último acesso".
+  Mesmo formatador da tela de Acessos (`lib/acessos.ts`), para não falar do mesmo dado de
+  dois jeitos.
 
 ## Visão por papel
 

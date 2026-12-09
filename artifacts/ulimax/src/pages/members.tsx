@@ -6,6 +6,8 @@ import {
   useUpdateMember,
   useDeleteMember,
   useListUsers,
+  useListAccessSummary,
+  getListAccessSummaryQueryKey,
   useUpdateUserRole,
   useListInvitations,
   useCreateInvitation,
@@ -73,6 +75,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@clerk/react";
 import { useIsGestor } from "@/hooks/useAppUser";
 import { cn } from "@/lib/utils";
+import { diasDesdeAcesso, quandoAcesso, tomDoAcesso } from "@/lib/acessos";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -170,6 +173,7 @@ type InviteRoleValues = z.infer<typeof inviteRoleSchema>;
 interface MemberCardProps {
   member: Member;
   users: { id: number; email: string; role: string }[] | undefined;
+  acessos: { email: string; ultimoAcesso: string | null }[] | undefined;
   invitations: { id: number; email: string; name: string; intendedRole: string; invitedAt: string }[] | undefined;
   isGestor: boolean;
   pendingRoleId: number | null;
@@ -185,11 +189,12 @@ interface MemberCardProps {
 }
 
 function MemberCard({
-  member, users, invitations, isGestor, pendingRoleId, resendingInviteId,
+  member, users, acessos, invitations, isGestor, pendingRoleId, resendingInviteId,
   onEdit, onDelete, onRoleChange, onRevokeInvite, onSendInvite, onResendInvite, onResetLink, onCopyInviteLink,
 }: MemberCardProps) {
   const linkedUser   = users?.find(u => u.email.toLowerCase() === member.email.toLowerCase());
   const pendingInvite = invitations?.find(inv => inv.email.toLowerCase() === member.email.toLowerCase());
+  const acesso       = acessos?.find(a => a.email.toLowerCase() === member.email.toLowerCase());
 
   return (
     <Card className="overflow-hidden bg-card/50">
@@ -295,6 +300,18 @@ function MemberCard({
         ) : (
           <span className="text-xs text-muted-foreground italic">Sem conta cadastrada</span>
         )}
+
+        {/* O dado que responde "essa pessoa está mesmo usando o sistema?".
+            O histórico completo fica em /acessos. */}
+        {linkedUser && acessos !== undefined && (
+          <p className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1">
+            <Clock className="h-3 w-3 shrink-0" />
+            Último acesso:
+            <span className={cn("font-medium", tomDoAcesso(diasDesdeAcesso(acesso?.ultimoAcesso ?? null)))}>
+              {quandoAcesso(acesso?.ultimoAcesso ?? null)}
+            </span>
+          </p>
+        )}
       </div>
 
       {isGestor && (
@@ -344,6 +361,7 @@ interface TeamSectionProps {
   members: Member[];
   isLoading: boolean;
   users: { id: number; email: string; role: string }[] | undefined;
+  acessos: { email: string; ultimoAcesso: string | null }[] | undefined;
   invitations: { id: number; email: string; name: string; intendedRole: string; invitedAt: string }[] | undefined;
   isGestor: boolean;
   pendingRoleId: number | null;
@@ -458,6 +476,11 @@ export default function Members() {
 
   const { data: members, isLoading } = useListMembers();
   const { data: users }              = useListUsers();
+  // Só o gestor pode ler o log de acesso no servidor; pedir com outro papel
+  // (inclusive via "Ver como") só geraria um 403 no console.
+  const { data: acessos }            = useListAccessSummary({
+    query: { enabled: isGestor, queryKey: getListAccessSummaryQueryKey() },
+  });
   const { data: invitations }        = useListInvitations();
   const updateUserRole   = useUpdateUserRole();
   const createInvitation = useCreateInvitation();
@@ -747,7 +770,7 @@ export default function Members() {
   };
 
   const cardProps = {
-    users, invitations, isGestor, pendingRoleId, resendingInviteId,
+    users, acessos, invitations, isGestor, pendingRoleId, resendingInviteId,
     onEdit: handleEdit,
     onDelete: handleDelete,
     onRoleChange: handleRoleChange,

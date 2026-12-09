@@ -33,6 +33,7 @@ const Calendario = lazy(() => import("@/pages/calendario"));
 const Checklist = lazy(() => import("@/pages/checklist"));
 const Ajuda = lazy(() => import("@/pages/ajuda"));
 const Audit = lazy(() => import("@/pages/audit"));
+const Acessos = lazy(() => import("@/pages/acessos"));
 const Templates = lazy(() => import("@/pages/templates"));
 const Automacao = lazy(() => import("@/pages/automacao"));
 const Obra = lazy(() => import("@/pages/obra"));
@@ -250,6 +251,7 @@ function ProtectedRoutes() {
             <Route path="/produtividade"><Redirect to="/projects" replace /></Route>
             <Route path="/gantt"><Redirect to="/tasks?tab=linha" replace /></Route>
             <Route path="/auditoria" component={Audit} />
+            <Route path="/acessos" component={Acessos} />
             <Route path="/meu-dia"><Redirect to="/fila" replace /></Route>
             <Route path="/prancheta"><Redirect to="/fila" replace /></Route>
             <Route path="/templates" component={Templates} />

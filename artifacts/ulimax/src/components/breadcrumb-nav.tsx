@@ -18,6 +18,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/campos-personalizados": "Campos Personalizados",
   "/automacao": "Automações",
   "/auditoria": "Auditoria",
+  "/acessos": "Acessos",
   "/ajuda": "Ajuda",
 };
 

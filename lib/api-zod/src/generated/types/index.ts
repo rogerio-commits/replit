@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accessEntry';
+export * from './accessSummary';
 export * from './activityItem';
 export * from './activityItemKind';
 export * from './addProjectMemberInput';
@@ -72,6 +74,7 @@ export * from './installationEventType';
 export * from './installationEventUpdate';
 export * from './installDefaultTemplateResult';
 export * from './invite';
+export * from './listAccessEntriesParams';
 export * from './listAssistenciaTecnicaParams';
 export * from './listAssistenciaTecnicaStatus';
 export * from './listAttachmentsEntityType';

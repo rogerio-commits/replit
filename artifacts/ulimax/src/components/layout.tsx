@@ -23,6 +23,7 @@ import {
   ClipboardCheck,
   ListChecks,
   Eye,
+  LogIn,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useClerk, useUser } from "@clerk/react";
@@ -152,6 +153,7 @@ export function Layout({ children }: LayoutProps) {
                   { href: "/templates", label: "Templates", icon: Layers },
                   { href: "/campos-personalizados", label: "Campos personalizados", icon: Settings2 },
                   { href: "/automacao", label: "Automações", icon: Zap },
+                  { href: "/acessos", label: "Acessos", icon: LogIn },
                   { href: "/auditoria", label: "Auditoria", icon: History },
                 ],
               },

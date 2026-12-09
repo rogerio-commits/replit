@@ -725,6 +725,44 @@ export interface UserRoleUpdate {
   role: UserRole;
 }
 
+export interface AccessSummary {
+  userId: number;
+  email: string;
+  /**
+     * Nome do membro da equipe com este e-mail; nulo quando a conta não tem membro cadastrado.
+     * @nullable
+     */
+  nome: string | null;
+  role: UserRole;
+  contaCriadaEm: string;
+  /** Quantas sessões distintas essa conta abriu desde que o log existe. */
+  entradas: number;
+  /**
+     * Última vez que a pessoa apareceu no sistema. Nulo = nunca entrou.
+     * @nullable
+     */
+  ultimoAcesso: string | null;
+  /** @nullable */
+  primeiroAcesso: string | null;
+  /** @nullable */
+  ultimoDispositivo: string | null;
+}
+
+export interface AccessEntry {
+  id: number;
+  userId: number;
+  email: string;
+  /** @nullable */
+  nome: string | null;
+  role: UserRole;
+  /** Quando a sessão começou. */
+  entrou: string;
+  /** Última vez que essa mesma sessão apareceu numa chamada da API. */
+  ultimaAtividade: string;
+  /** @nullable */
+  dispositivo: string | null;
+}
+
 export interface Invite {
   id: number;
   email: string;
@@ -1735,6 +1773,11 @@ export const ListAuditLogsEntityType = {
   project: 'project',
   member: 'member',
 } as const;
+
+export type ListAccessEntriesParams = {
+userId?: number;
+limit?: number;
+};
 
 export type ListAttachmentsParams = {
 entityType: ListAttachmentsEntityType;

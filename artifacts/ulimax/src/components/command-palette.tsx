@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useLocation } from "wouter";
-import { Briefcase, CheckSquare, Users, LayoutDashboard, Search, Loader2, HardHat, Wrench, CalendarPlus, ListChecks } from "lucide-react";
+import { Briefcase, CheckSquare, Users, LayoutDashboard, Search, Loader2, HardHat, Wrench, CalendarPlus, ListChecks, LogIn } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -132,6 +132,12 @@ export function CommandPalette() {
               <CommandItem onSelect={() => go("/members")} className="gap-2">
                 <Users className="h-4 w-4 text-muted-foreground" />
                 Equipe
+              </CommandItem>
+            )}
+            {(role === "gestor" || !role) && (
+              <CommandItem onSelect={() => go("/acessos")} className="gap-2">
+                <LogIn className="h-4 w-4 text-muted-foreground" />
+                Acessos — último login de cada um
               </CommandItem>
             )}
           </CommandGroup>

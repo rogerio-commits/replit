@@ -60,6 +60,8 @@ tags:
     description: Project milestones and key dates
   - name: burndown
     description: Weekly task progress data per project
+  - name: access-log
+    description: Log de acesso ao sistema (último login por participante)
 paths:
   /healthz:
     get:
@@ -2188,6 +2190,52 @@ paths:
                 items:
                   $ref: "#/components/schemas/AuditLog"
 
+  /access-log/summary:
+    get:
+      operationId: listAccessSummary
+      tags: [access-log]
+      summary: Último acesso de cada participante do sistema (gestor only)
+      responses:
+        "200":
+          description: Uma linha por conta, ordenada do acesso mais recente para o mais antigo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccessSummary"
+        "403":
+          description: Forbidden
+
+  /access-log:
+    get:
+      operationId: listAccessEntries
+      tags: [access-log]
+      summary: Entradas no sistema, da mais recente para a mais antiga (gestor only)
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+      responses:
+        "200":
+          description: List of access log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccessEntry"
+        "403":
+          description: Forbidden
+
   /notifications:
     get:
       operationId: listNotifications
@@ -3419,6 +3467,55 @@ components:
       properties:
         role:
           $ref: "#/components/schemas/UserRole"
+
+    AccessSummary:
+      type: object
+      required: [userId, email, nome, role, contaCriadaEm, entradas, ultimoAcesso, primeiroAcesso, ultimoDispositivo]
+      properties:
+        userId:
+          type: integer
+        email:
+          type: string
+        nome:
+          type: ["string", "null"]
+          description: Nome do membro da equipe com este e-mail; nulo quando a conta não tem membro cadastrado.
+        role:
+          $ref: "#/components/schemas/UserRole"
+        contaCriadaEm:
+          type: string
+        entradas:
+          type: integer
+          description: Quantas sessões distintas essa conta abriu desde que o log existe.
+        ultimoAcesso:
+          type: ["string", "null"]
+          description: Última vez que a pessoa apareceu no sistema. Nulo = nunca entrou.
+        primeiroAcesso:
+          type: ["string", "null"]
+        ultimoDispositivo:
+          type: ["string", "null"]
+
+    AccessEntry:
+      type: object
+      required: [id, userId, email, nome, role, entrou, ultimaAtividade, dispositivo]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        email:
+          type: string
+        nome:
+          type: ["string", "null"]
+        role:
+          $ref: "#/components/schemas/UserRole"
+        entrou:
+          type: string
+          description: Quando a sessão começou.
+        ultimaAtividade:
+          type: string
+          description: Última vez que essa mesma sessão apareceu numa chamada da API.
+        dispositivo:
+          type: ["string", "null"]
 
     Invite:
       type: object
