@@ -52,10 +52,35 @@ export interface ProjectHealth {
   stale: number;
 }
 
-export const FAROL_META: Record<FarolLevel, { label: string; dot: string; chip: string; emoji: string }> = {
-  red:    { label: "Crítico", dot: "bg-red-500",     chip: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800/40",             emoji: "🔴" },
-  yellow: { label: "Atenção", dot: "bg-amber-400",   chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800/40", emoji: "🟡" },
-  green:  { label: "Em dia",  dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/40", emoji: "🟢" },
+/**
+ * `card`: a cor do CARTÃO inteiro (Kanban), não de um chip.
+ *
+ * Verde fica neutro de propósito. Se tudo tem cor, nada tem cor — o que faz o
+ * amarelo e o vermelho saltarem é justamente a maioria dos cartões ser cinza.
+ * Por isso aqui só o que pede ação se pinta.
+ *
+ * A borda é mais forte que o fundo (`border-2`) porque o fundo precisa ficar
+ * claro o bastante para o texto do cartão continuar legível nos dois temas.
+ */
+export const FAROL_META: Record<FarolLevel, { label: string; dot: string; chip: string; card: string; emoji: string }> = {
+  red: {
+    label: "Crítico", dot: "bg-red-500",
+    chip: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800/40",
+    card: "border-2 border-red-400 bg-red-50/70 dark:border-red-800 dark:bg-red-950/25",
+    emoji: "🔴",
+  },
+  yellow: {
+    label: "Atenção", dot: "bg-amber-400",
+    chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800/40",
+    card: "border-2 border-amber-400 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/25",
+    emoji: "🟡",
+  },
+  green: {
+    label: "Em dia", dot: "bg-emerald-500",
+    chip: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/40",
+    card: "",
+    emoji: "🟢",
+  },
 };
 
 // Reexportadas de `lib/datas` para não quebrar quem já importa daqui.

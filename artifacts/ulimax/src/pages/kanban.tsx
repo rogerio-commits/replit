@@ -176,15 +176,46 @@ function KanbanColumn({
 
 // ── Task Card ─────────────────────────────────────────────────────────────────
 
+/**
+ * Quantos dias faltam para o prazo da tarefa (negativo = venceu).
+ * Tarefa concluída não tem prazo a vencer.
+ */
+function diasDoPrazo(task: TaskItem): number | null {
+  if (!task.dueDate || task.status === "done") return null;
+  return daysFromToday(task.dueDate);
+}
+
 function TaskCard({ task, isDragging = false }: { task: TaskItem; isDragging?: boolean }) {
   const overdue = isOverdue(task.dueDate, task.status);
+  // Vermelho = venceu. Amarelo = vence em até 3 dias (o mesmo "vence em breve"
+  // que o farol de projeto usa, para a régua ser uma só no sistema inteiro).
+  const dias = diasDoPrazo(task);
+  const nivel: FarolLevel | null =
+    overdue ? "red" : dias !== null && dias >= 0 && dias <= 3 ? "yellow" : null;
+  const meta = nivel ? FAROL_META[nivel] : null;
   return (
-    <div data-testid={`kanban-card-task-${task.id}`} className={cn(
-      "bg-card border rounded-lg p-3 space-y-2 shadow-sm select-none",
-      isDragging ? "shadow-xl rotate-1 opacity-90 ring-2 ring-primary/30" : "hover:shadow-md transition-shadow",
-      overdue && "border-red-300"
-    )}>
+    <div
+      data-testid={`kanban-card-task-${task.id}`}
+      title={
+        nivel === "red" ? `Prazo venceu em ${formatDate(task.dueDate)}`
+        : nivel === "yellow" ? `Vence ${dias === 0 ? "hoje" : `em ${dias} dia(s)`}`
+        : undefined
+      }
+      className={cn(
+        "rounded-lg p-3 space-y-2 shadow-sm select-none",
+        meta ? meta.card : "bg-card border",
+        isDragging ? "shadow-xl rotate-1 opacity-90 ring-2 ring-primary/30" : "hover:shadow-md transition-shadow",
+      )}
+    >
       <div className="flex items-start justify-between gap-2">
+        {nivel && (
+          <span
+            className={cn("shrink-0 mt-0.5", nivel === "red" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")}
+            aria-label={nivel === "red" ? "Prazo vencido" : "Vence em breve"}
+          >
+            <AlertCircle className="h-4 w-4" />
+          </span>
+        )}
         <p className="text-sm font-medium leading-snug flex-1">{task.title}</p>
         <span title="Arraste para mudar o andamento" className="shrink-0 mt-0.5">
           <GripVertical className="h-4 w-4 text-muted-foreground" />
@@ -216,10 +247,15 @@ function TaskCard({ task, isDragging = false }: { task: TaskItem; isDragging?: b
         <div className="flex items-baseline justify-between gap-2 border-t pt-1.5">
           <span className="text-[10px] text-muted-foreground">Prazo</span>
           <span
-            className={cn("flex items-center gap-1 text-[11px] tabular-nums font-medium", overdue ? "text-red-600" : "text-foreground")}
+            className={cn(
+              "flex items-center gap-1 text-[11px] tabular-nums font-medium",
+              nivel === "red" ? "text-red-600 dark:text-red-400"
+              : nivel === "yellow" ? "text-amber-700 dark:text-amber-400"
+              : "text-foreground",
+            )}
             title={overdue ? `Prazo era ${formatDate(task.dueDate)} — já venceu` : `Prazo: ${formatDate(task.dueDate)}`}
           >
-            {overdue ? <AlertCircle className="h-3 w-3" /> : <CalendarDays className="h-3 w-3 text-muted-foreground" />}
+            {nivel ? <AlertCircle className="h-3 w-3" /> : <CalendarDays className="h-3 w-3 text-muted-foreground" />}
             {formatDate(task.dueDate)}
           </span>
         </div>
@@ -339,7 +375,13 @@ function ProjectCard({
   const diasMarco = marco ? daysFromToday(marco.data) : null;
   // Atrasada só enquanto a etapa não foi dada como concluída.
   const overdue = marco !== null && !marco.concluida && diasMarco !== null && diasMarco < 0;
-  const meta = farol ? FAROL_META[farol] : null;
+  // A cor do cartão combina o farol com o atraso da data da fase: um projeto
+  // pode estar com a data da fase vencida e o farol ainda verde (o farol olha
+  // tarefas e prazo contratual, não a data de cada etapa). Vence o pior dos
+  // dois — cartão que pede ação não pode parecer tranquilo.
+  const nivel: FarolLevel = overdue ? "red" : (farol ?? "green");
+  const meta = FAROL_META[nivel];
+  const pedeAcao = nivel !== "green";
   const pct = project.taskTotal > 0 ? Math.round((project.taskDone / project.taskTotal) * 100) : null;
   const nomesEquipe = (project.participants ?? [])
     .map((pt) => pt.memberName)
@@ -348,19 +390,33 @@ function ProjectCard({
   const diasParado = diasNaFase(project);
   const selo = seloTempoNaFase(project);
   return (
-    <div data-testid={`kanban-card-project-${project.id}`} className={cn(
-      "bg-card border rounded-lg p-3 space-y-2 shadow-sm select-none cursor-pointer",
-      isDragging ? "shadow-xl rotate-1 opacity-90 ring-2 ring-primary/30" : "hover:shadow-md transition-shadow",
-      overdue && "border-red-300"
-    )}>
+    <div
+      data-testid={`kanban-card-project-${project.id}`}
+      title={pedeAcao && farol ? `${meta.label}: ${sinais?.avisos.map((a) => a.texto).join(" · ") || "ver detalhes"}` : undefined}
+      className={cn(
+        "rounded-lg p-3 space-y-2 shadow-sm select-none cursor-pointer",
+        pedeAcao ? meta.card : "bg-card border",
+        isDragging ? "shadow-xl rotate-1 opacity-90 ring-2 ring-primary/30" : "hover:shadow-md transition-shadow",
+      )}
+    >
       {/* nome + farol */}
       <div className="flex items-start gap-2">
-        {meta && (
+        {/* Com o cartão pintado, o ponto viraria redundante — fica só no
+            cartão neutro, onde ainda é o único sinal da situação. */}
+        {!pedeAcao && farol && (
           <span
             className={cn("h-2.5 w-2.5 rounded-full shrink-0 mt-1.5", meta.dot)}
             title={`Situação da obra: ${meta.label}`}
             aria-label={`Situação da obra: ${meta.label}`}
           />
+        )}
+        {pedeAcao && (
+          <span
+            className={cn("shrink-0 mt-0.5", nivel === "red" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")}
+            aria-label={`Situação da obra: ${meta.label}`}
+          >
+            <AlertCircle className="h-4 w-4" />
+          </span>
         )}
         <p className="text-sm font-medium leading-snug flex-1">{project.name}</p>
         <span title="Arraste para mudar a fase da obra" className="shrink-0 mt-0.5">

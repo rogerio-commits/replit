@@ -295,6 +295,27 @@ Faltam os municipais/estaduais (modelo comentado no arquivo) e, a partir de
 devolve prazo otimista em silêncio. Guarda de "calendário termina em X" está no
 backlog.
 
+### Cartão do Kanban carrega a cor do farol — 2026-12-10
+Antes a situação do cartão de projeto era um ponto de 2,5 px, e o único sinal
+forte era uma borda vermelha fina no atraso de data. Agora o **cartão inteiro**
+fica amarelo ou vermelho (`FAROL_META[...].card`, borda 2px + fundo tênue).
+
+Verde fica **neutro de propósito**: se tudo tem cor, nada tem cor. O que faz o
+amarelo e o vermelho saltarem é a maioria dos cartões ser cinza.
+
+Projeto: o nível é o **pior entre o farol e o atraso da data da fase** — o
+farol olha tarefas e prazo contratual, não a data de cada etapa, então os dois
+podem discordar, e cartão que pede ação não pode parecer tranquilo.
+Tarefa: vermelho se venceu, amarelo se vence em até 3 dias — a mesma régua de
+"vence em breve" do farol de projeto, para não existirem duas no sistema.
+
+Além da cor, um ícone de alerta entra ao lado do título: cor sozinha exclui
+quem não distingue vermelho de verde. O ponto do farol fica só no cartão
+neutro, onde ainda é o único sinal.
+
+Conferido renderizado (claro e escuro, com o CSS do build) antes de subir — o
+risco era texto apagado ficar ilegível sobre o fundo tingido no tema escuro.
+
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
