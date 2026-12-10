@@ -421,8 +421,20 @@ export function PhaseRail({
     updateProject.mutate(
       { id: project.id, data: { status: next } },
       {
-        onSuccess: () => {
-          toast({ title: `Fase concluída → ${PHASES[activeIdx + 1].label}` });
+        onSuccess: (novo) => {
+          // Quem decide QUAIS datas a troca de fase estampa é o servidor (a
+          // fase muda por aqui, pelo Kanban e pela tabela de Projetos — uma
+          // regra só). Aqui a gente apenas compara o antes e o depois e diz
+          // em voz alta o que foi gravado, para dar chance de corrigir.
+          const gravadas = (Object.keys(DATE_LABELS) as DateKey[])
+            .filter((k) => !project[k] && novo[k])
+            .map((k) => `${DATE_LABELS[k]}: ${fmtBr(String(novo[k]).split("T")[0])}`);
+          toast({
+            title: `Fase concluída → ${PHASES[activeIdx + 1].label}`,
+            description: gravadas.length
+              ? `Registrado — ${gravadas.join(" · ")}. Clique na data para corrigir.`
+              : undefined,
+          });
           setOpenIdx(null);
           invalidate();
         },

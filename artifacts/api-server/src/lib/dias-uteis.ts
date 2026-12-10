@@ -12,27 +12,10 @@ import { db, feriadosTable } from "@workspace/db";
  * prazo contratual de instalação — o relógio para na entrega.
  */
 
-/** Datas aqui são sempre "YYYY-MM-DD" em horário local, nunca Date com fuso. */
-type Dia = string;
+export type { Dia } from "./dias-uteis-calc";
+export { somaDiasUteis, contaDiasUteis, prazoEntrega } from "./dias-uteis-calc";
 
-function soData(v: string): Dia {
-  return v.split("T")[0];
-}
-
-function somaDias(dia: Dia, n: number): Dia {
-  const [a, m, d] = dia.split("-").map(Number);
-  const dt = new Date(a, m - 1, d);
-  dt.setDate(dt.getDate() + n);
-  const mm = String(dt.getMonth() + 1).padStart(2, "0");
-  const dd = String(dt.getDate()).padStart(2, "0");
-  return `${dt.getFullYear()}-${mm}-${dd}`;
-}
-
-function ehFimDeSemana(dia: Dia): boolean {
-  const [a, m, d] = dia.split("-").map(Number);
-  const s = new Date(a, m - 1, d).getDay();
-  return s === 0 || s === 6;
-}
+import { soData, type Dia, somaDias } from "./dias-uteis-calc";
 
 /**
  * O calendário carregado uma vez por instância. Feriado é dado que muda uma
@@ -72,45 +55,3 @@ export async function carregarFeriados(): Promise<Set<Dia>> {
   return dias;
 }
 
-/**
- * Soma `n` dias úteis a partir de `inicio`, EXCLUSIVE: o primeiro dia útil
- * seguinte conta como dia 1. É assim que se lê "90 dias úteis a partir de X"
- * em contrato — o dia da largada não é o primeiro dia de trabalho.
- */
-export function somaDiasUteis(inicio: Dia, n: number, feriados: Set<Dia>): Dia {
-  let dia = soData(inicio);
-  let restantes = Math.max(0, Math.trunc(n));
-  while (restantes > 0) {
-    dia = somaDias(dia, 1);
-    if (!ehFimDeSemana(dia) && !feriados.has(dia)) restantes--;
-  }
-  return dia;
-}
-
-/** Quantos dias úteis existem entre duas datas (exclusive o início). */
-export function contaDiasUteis(de: Dia, ate: Dia, feriados: Set<Dia>): number {
-  let dia = soData(de);
-  const fim = soData(ate);
-  if (fim <= dia) return 0;
-  let n = 0;
-  while (dia < fim) {
-    dia = somaDias(dia, 1);
-    if (!ehFimDeSemana(dia) && !feriados.has(dia)) n++;
-  }
-  return n;
-}
-
-/**
- * O prazo de entrega derivado de um projeto. Null quando ainda não existe —
- * e "ainda não existe" é informação, não falha: significa que a implantação
- * não fechou e o relógio contratual não começou a contar.
- */
-export function prazoEntrega(
-  projeto: { implantacaoFinalDate?: string | null; prazoDiasUteis?: number | null },
-  feriados: Set<Dia>,
-): string | null {
-  const zero = projeto.implantacaoFinalDate;
-  const dias = projeto.prazoDiasUteis;
-  if (!zero || !dias || dias <= 0) return null;
-  return somaDiasUteis(soData(zero), dias, feriados);
-}

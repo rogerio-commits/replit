@@ -110,6 +110,56 @@ async function projectRow(
   };
 }
 
+// ── Fases e as datas que cada troca estampa ─────────────────────────────────
+
+const ORDEM_FASES = [
+  "a_iniciar", "em_projeto", "em_aprovacao", "em_implantacao", "em_producao",
+  "aguardando_instalacao", "em_instalacao",
+] as const;
+type FaseId = (typeof ORDEM_FASES)[number];
+
+/** Só os campos de data que a troca de fase pode estampar. */
+type CampoData =
+  | "medicaoDate" | "startDate" | "finalDate"
+  | "implantacaoStartDate" | "implantacaoFinalDate"
+  | "producaoStartDate" | "producaoFinalDate"
+  | "entregaFinalDate" | "instalacaoStartDate";
+
+/** Data de REALIZADO da fase que está sendo fechada. */
+const FECHA_COM: Record<FaseId, CampoData | null> = {
+  a_iniciar: "medicaoDate",
+  em_projeto: "finalDate",
+  em_aprovacao: null, // a decisão da arquitetura tem data própria (approvalAt)
+  em_implantacao: "implantacaoFinalDate", // ★ marco zero do prazo contratual
+  em_producao: "producaoFinalDate",
+  // Entrar em instalação só é possível com o produto na obra: a entrega
+  // aconteceu. É a data que diz se o contrato foi cumprido.
+  aguardando_instalacao: "entregaFinalDate",
+  em_instalacao: null, // última fase
+};
+
+/** Data de INÍCIO da fase que está sendo aberta. */
+const ABRE_COM: Record<FaseId, CampoData | null> = {
+  a_iniciar: null,
+  em_projeto: "startDate",
+  em_aprovacao: null, // enviar à arquitetura não é trabalho nosso em curso
+  em_implantacao: "implantacaoStartDate",
+  em_producao: "producaoStartDate",
+  aguardando_instalacao: null, // esperar não tem início que valha registrar
+  em_instalacao: "instalacaoStartDate",
+};
+
+/**
+ * Hoje em São Paulo, como "YYYY-MM-DD".
+ *
+ * A instância roda em UTC: às 21h de São Paulo já é o dia seguinte lá. Usar a
+ * data do servidor gravaria "concluído amanhã" em toda troca de fase do fim da
+ * tarde. São Paulo é UTC-3 o ano inteiro (sem horário de verão desde 2019).
+ */
+function hojeSP(): string {
+  return new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 const PROJECT_STATUS_LABELS: Record<string, string> = {
   a_iniciar: "A Iniciar",
   em_projeto: "Em Projeto",
@@ -463,6 +513,43 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
   if (raw.entregaFinalDate !== undefined) updateData.entregaFinalDate = raw.entregaFinalDate;
   if (raw.materialType !== undefined) updateData.materialType = raw.materialType as "madeira" | "aluminio";
 
+  // ── Datas estampadas na troca de fase ──────────────────────────────────
+  // Concluir uma fase é um fato com data. Antes, avançar a fase gravava só o
+  // `status` — o "quando" se perdia, e sem ele não existe ciclo real, nem
+  // marco zero do prazo contratual, nem histórico que valha algo.
+  //
+  // Mora no servidor de propósito: a fase muda pelo Trilho, por arrastar no
+  // Kanban, pelo seletor da tabela de Projetos e pelo dialog Editar. Quatro
+  // caminhos, uma regra.
+  if (body.data.status !== undefined && body.data.status !== existing.status) {
+    const de = ORDEM_FASES.indexOf(existing.status as FaseId);
+    const para = ORDEM_FASES.indexOf(body.data.status as FaseId);
+
+    // Só para frente. Voltar fase é correção de erro — estampar data aí
+    // inventaria um fato que não aconteceu.
+    if (de >= 0 && para > de) {
+      const aEstampar = [FECHA_COM[existing.status as FaseId], ABRE_COM[body.data.status as FaseId]];
+      for (const campo of aEstampar) {
+        if (!campo) continue;
+        // Nunca sobrescreve: data já preenchida é a verdade de quem digitou,
+        // e o que vier no corpo do pedido sempre ganha de um padrão nosso.
+        if (existing[campo]) continue;
+        if (updateData[campo] !== undefined) continue;
+        updateData[campo] = hojeSP();
+      }
+    }
+
+    // Voltar para a arquitetura zera a decisão anterior. Isto ficava DEPOIS
+    // do update e portanto nunca era gravado — o projeto reaparecia na
+    // arquitetura ainda marcado como aprovado.
+    if (body.data.status === "em_aprovacao") {
+      updateData.approvalStatus = "pending";
+      updateData.approvalNote = null;
+      updateData.approvalAt = null;
+      updateData.approvalBy = null;
+    }
+  }
+
   const [project] = await db
     .update(projectsTable)
     .set(updateData)
@@ -477,12 +564,6 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
       fromStatus: existing.status,
       toStatus: body.data.status,
     });
-    if (body.data.status === "em_aprovacao") {
-      updateData.approvalStatus = "pending";
-      updateData.approvalNote = null;
-      updateData.approvalAt = null;
-      updateData.approvalBy = null;
-    }
     notifyProjectMembers(params.data.id, project.name, body.data.status, req.appUser!.email, req.log);
     void runAutomations("project_status_changed", {
       projectId: params.data.id,

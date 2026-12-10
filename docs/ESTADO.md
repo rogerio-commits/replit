@@ -174,6 +174,39 @@ A criação rápida pedia uma data e gravava em **`finalDate`** (campo de
 `!finalDate` para cobrar o desenho, então nasciam já fora da cobrança. Agora o
 campo pede **dias úteis contratados**.
 
+### Trocar de fase estampa as datas (servidor) — 2026-12-10
+Avançar a fase gravava **só o `status`**: o "quando" se perdia. Sem ele não há
+ciclo real, nem marco zero do prazo contratual (a Implantação fechava e o
+relógio nunca começava), nem histórico que valha algo.
+
+A regra mora no **PATCH de `/projects`**, não no Trilho, porque a fase muda por
+quatro caminhos: Trilho, arrastar no Kanban, seletor da tabela de Projetos e
+dialog Editar. `FECHA_COM` (data de realizado da fase que sai) e `ABRE_COM`
+(início da fase que entra) em `artifacts/api-server/src/routes/projects.ts`.
+
+Três limites deliberados: **só para frente** (voltar fase é correção, estampar
+ali inventaria um fato); **nunca sobrescreve** data já preenchida nem o que veio
+no corpo do pedido; e **não preenche fases puladas** — arrastar de Projeto para
+Produção no Kanban não inventa a implantação que não houve. As datas estampadas
+entram no histórico porque `diffObjects` roda depois, sobre o mesmo `updateData`.
+
+`hojeSP()` existe porque a instância roda em UTC: às 21h de São Paulo já é o dia
+seguinte lá, e a data do servidor gravaria "concluído amanhã" em toda troca de
+fase do fim da tarde.
+
+### Bug corrigido na mesma passagem: reset da aprovação nunca gravava
+`updateData.approvalStatus = "pending"` (ao voltar para `em_aprovacao`) estava
+**depois** do `db.update()` — escrevia num objeto morto. O projeto voltava para
+a arquitetura ainda marcado como aprovado. Pré-existente, não relacionado às
+datas; achado ao ler o mesmo bloco.
+
+### A conta de dias úteis tem teste
+`artifacts/api-server/src/lib/dias-uteis-calc.ts` é pura (sem banco, sem relógio
+global) justamente para ser testável; `dias-uteis.ts` fica só com o calendário.
+`pnpm --filter @workspace/api-server run test` — 17 casos, incluindo virada de
+ano, ano bissexto, recesso como período e os 90 úteis típicos. Um erro de um dia
+aqui vira prazo errado prometido a cliente.
+
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
