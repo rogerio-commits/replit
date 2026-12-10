@@ -19,8 +19,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Dica } from "@/components/dica";
 import {
-  diasNaFase, rotuloTempoNaFase, tomTempoNaFase, esperaDemais, ehFaseDeEspera,
-  FASES_DE_ESPERA,
+  diasNaFase, seloTempoNaFase, tomTempoNaFase, esperaDemais, ehFaseDeRisco,
+  FASES_DE_RISCO, rotuloUteis, uteisNaFase,
 } from "@/lib/fase-parada";
 import {
   Check, ChevronDown, ChevronRight, Ruler, PencilRuler, BadgeCheck,
@@ -452,6 +452,7 @@ export function PhaseRail({
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const diasParado = diasNaFase(project);
+  const selo = seloTempoNaFase(project);
 
   return (
     <div className="bg-card rounded-xl border border-border overflow-hidden">
@@ -510,17 +511,19 @@ export function PhaseRail({
                 {isActive && <span className="text-[10px] font-bold uppercase tracking-wide text-primary bg-primary/10 rounded px-1.5 py-0.5">fase atual</span>}
                 {/* Há quanto tempo não anda. Só na fase atual: nas passadas o
                     número seria a duração, que é outra conversa. */}
-                {isActive && diasParado !== null && (
+                {isActive && selo !== null && (
                   <span
-                    className={cn("text-xs font-medium", tomTempoNaFase(project.status, diasParado))}
+                    className={cn("text-xs font-medium", tomTempoNaFase(project.status, diasParado, project))}
                     title={
-                      ehFaseDeEspera(project.status)
-                        ? `${FASES_DE_ESPERA[project.status]} desde ${fmtBr(project.faseDesdeDate!.split("T")[0])}`
+                      ehFaseDeRisco(project.status)
+                        ? `${FASES_DE_RISCO[project.status].frase} — limite de ${rotuloUteis(FASES_DE_RISCO[project.status].limiteUteis)}. Nesta fase desde ${fmtBr(project.faseDesdeDate!.split("T")[0])}.`
                         : `nesta fase desde ${fmtBr(project.faseDesdeDate!.split("T")[0])}`
                     }
                   >
-                    {rotuloTempoNaFase(diasParado)}
-                    {esperaDemais(project) && " parado"}
+                    {selo}
+                    {esperaDemais(project) && (
+                      <> · passou do limite de {rotuloUteis(FASES_DE_RISCO[project.status].limiteUteis)}</>
+                    )}
                   </span>
                 )}
                 <span className="ml-auto" />

@@ -3,7 +3,7 @@
 // em linguagem corrente, para o gestor bater o olho e saber onde agir.
 
 import { daysFromToday } from "./datas";
-import { diasNaFase, esperaDemais, DIAS_PARA_INCOMODAR, FASES_DE_ESPERA } from "./fase-parada";
+import { esperaDemais, excedenteUteis, uteisNaFase, FASES_DE_RISCO, rotuloUteis } from "./fase-parada";
 
 export type FarolLevel = "red" | "yellow" | "green";
 
@@ -24,6 +24,8 @@ export interface HealthProject {
   entregaFinalDate?: string | null;
   /** Desde quando está nesta fase, do histórico de fases (card aging). */
   faseDesdeDate?: string | null;
+  /** Dias úteis parados na fase, contados pelo servidor. */
+  diasUteisNaFase?: number | null;
   taskTotal?: number;
   taskDone?: number;
 }
@@ -128,10 +130,17 @@ export function computeProjectHealth(project: HealthProject, projectTasks: Healt
   // na arquitetura, sem tarefa atrasada, ficava verde — e verde é exatamente
   // a cor que faz você não olhar.
   if (level !== "red" && esperaDemais(project)) {
-    const d = diasNaFase(project)!;
+    const cfg = FASES_DE_RISCO[project.status];
+    const u = uteisNaFase(project);
     if (level === "green") level = "yellow";
-    if (d >= DIAS_PARA_INCOMODAR * 2) level = "red";
-    reasons.push(`${d} dias ${FASES_DE_ESPERA[project.status]}`);
+    // Dobrar o limite da fase é vermelho. O limite é por fase: a Implantação
+    // depende só de informação no sistema, então 5 úteis já é muito.
+    if (u !== null && u > cfg.limiteUteis * 2) level = "red";
+    reasons.push(
+      u !== null
+        ? `${rotuloUteis(u)} ${cfg.frase} (limite ${cfg.limiteUteis})`
+        : cfg.frase,
+    );
   }
 
   if (level === "green") reasons.push("sem pendências críticas");
@@ -158,7 +167,9 @@ export function attentionScore(
   extra += health.dueSoon * 10;
   // Tempo parado em fase de espera empurra para cima, continuamente: 60 dias
   // sempre vem antes de 20, independente do limiar que acende o aviso.
-  if (esperaDemais(project)) extra += Math.min(200, (diasNaFase(project) ?? 0) * 3);
+  // Quanto passou DO LIMITE DA FASE, não o tempo absoluto: 7 úteis na
+  // Implantação (limite 5) é tão grave quanto 12 na arquitetura (limite 10).
+  if (esperaDemais(project)) extra += Math.min(200, excedenteUteis(project) * 8);
   extra += health.stale * 8;
   if (project.priority === "high") extra += 40;
   // A parte variável fica sempre menor que o degrau entre níveis (500):

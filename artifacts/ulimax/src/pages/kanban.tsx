@@ -40,7 +40,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { computeHealthMap, FAROL_META, daysFromToday, type FarolLevel } from "@/lib/project-health";
 import {
-  diasNaFase, rotuloTempoNaFase, tomTempoNaFase, ehFaseDeEspera, FASES_DE_ESPERA,
+  diasNaFase, seloTempoNaFase, tomTempoNaFase, ehFaseDeRisco, FASES_DE_RISCO,
+  rotuloUteis, uteisNaFase,
 } from "@/lib/fase-parada";
 import { overdueObraDates } from "@/lib/obra-dates";
 import {
@@ -345,6 +346,7 @@ function ProjectCard({
     .filter(Boolean)
     .join(", ");
   const diasParado = diasNaFase(project);
+  const selo = seloTempoNaFase(project);
   return (
     <div data-testid={`kanban-card-project-${project.id}`} className={cn(
       "bg-card border rounded-lg p-3 space-y-2 shadow-sm select-none cursor-pointer",
@@ -419,17 +421,17 @@ function ProjectCard({
       <div className="flex items-center gap-2 pt-0.5">
         {/* Card aging: em fase de espera o número esquenta; em fase de
             trabalho é só informação. */}
-        {diasParado !== null && (
+        {selo !== null && (
           <span
-            className={cn("inline-flex items-center gap-1 text-[10px] font-medium", tomTempoNaFase(project.status, diasParado))}
+            className={cn("inline-flex items-center gap-1 text-[10px] font-medium", tomTempoNaFase(project.status, diasParado, project))}
             title={
-              ehFaseDeEspera(project.status)
-                ? `${FASES_DE_ESPERA[project.status]} ${rotuloTempoNaFase(diasParado)}`
-                : `nesta fase ${rotuloTempoNaFase(diasParado)}`
+              ehFaseDeRisco(project.status)
+                ? `${FASES_DE_RISCO[project.status].frase} — ${rotuloUteis(uteisNaFase(project) ?? 0)} corridos de um limite de ${rotuloUteis(FASES_DE_RISCO[project.status].limiteUteis)}`
+                : `nesta fase há ${diasParado} dia(s)`
             }
           >
             <Clock className="h-3 w-3" />
-            {diasParado === 0 ? "hoje" : `${diasParado}d`}
+            {selo}
           </span>
         )}
         {project.materialType && (

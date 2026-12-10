@@ -16,7 +16,7 @@ import {
 import type { Project, Task } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  diasNaFase, esperaDemais, rotuloTempoNaFase, FASES_DE_ESPERA,
+  esperaDemais, excedenteUteis, uteisNaFase, rotuloUteis, FASES_DE_RISCO,
 } from "@/lib/fase-parada";
 import { Button } from "@/components/ui/button";
 import {
@@ -294,19 +294,19 @@ export default function Fila() {
         if (p.status === "em_aprovacao" && p.approvalStatus !== "approved") {
           // Esperar o arquiteto é o atraso mais comum em esquadria. A ordem
           // cresce com o tempo parado: 60 dias nunca mais empata com 2 dias.
-          const parado = diasNaFase(p);
+          const u = uteisNaFase(p);
           const demais = esperaDemais(p);
           out.push({
             key: `aprovacao-${p.id}`,
             bloco: demais ? "atrasado" : "programar",
-            ordem: parado !== null ? -parado : 50,
+            ordem: u !== null ? -u : 50,
             icon: Hourglass, iconCls: demais ? "text-amber-600" : "text-blue-500",
             verbo: "Cobrar a aprovação",
             onde: p.name,
-            porque: parado !== null
-              ? `na arquitetura ${rotuloTempoNaFase(parado)}, sem resposta`
+            porque: u !== null
+              ? `na arquitetura há ${rotuloUteis(u)}, sem resposta`
               : "desenho enviado à arquitetura e ainda sem resposta",
-            badge: parado !== null && parado > 0 ? `${parado}d parado` : "aguardando",
+            badge: u !== null && u > 0 ? `${u}d úteis` : "aguardando",
             tone: demais ? "amber" : "muted",
             onOpen: () => navigate(`/projects/${p.id}`),
           });
@@ -336,19 +336,21 @@ export default function Fila() {
       // (não tem prazo contratual rodando ainda, então nada o cobrava).
       // A arquitetura tem a regra própria acima, com a cobrança da aprovação.
       for (const p of meusProjetos) {
-        if (p.status === "em_aprovacao") continue;
+        // Arquitetura e Implantação têm regra própria, com verbo próprio.
+        if (p.status === "em_aprovacao" || p.status === "em_implantacao") continue;
         if (!esperaDemais(p)) continue;
-        const parado = diasNaFase(p)!;
+        const u = uteisNaFase(p) ?? 0;
+        const cfg = FASES_DE_RISCO[p.status];
         const ehMedicao = p.status === "a_iniciar";
         out.push({
           key: `parado-${p.id}`,
-          bloco: "atrasado", ordem: -parado,
+          bloco: "atrasado", ordem: -excedenteUteis(p),
           icon: ehMedicao ? Ruler : Truck,
           iconCls: "text-amber-600",
           verbo: ehMedicao ? "Marcar a medição" : "Destravar a instalação",
           onde: p.name,
-          porque: `${FASES_DE_ESPERA[p.status]} ${rotuloTempoNaFase(parado)}`,
-          badge: `${parado}d parado`, tone: "amber",
+          porque: `${cfg.frase} há ${rotuloUteis(u)} — limite ${cfg.limiteUteis}`,
+          badge: `${u}d úteis`, tone: "amber",
           onOpen: () => navigate(`/projects/${p.id}`),
         });
       }
@@ -380,16 +382,27 @@ export default function Fila() {
 
         // 2. Implantação aberta: o relógio do contrato não começou a contar.
         if (p.status === "em_implantacao" && !p.implantacaoFinalDate) {
+          // A fase que mais merece relógio: depende só de informação entrando
+          // no sistema, e é ela que destrava o marco zero do prazo. Projeto
+          // parado aqui é venda feita que ainda não começou a contar.
+          const u = uteisNaFase(p);
+          const cfg = FASES_DE_RISCO.em_implantacao;
+          const demais = esperaDemais(p);
+          const motivo = p.projetoAssinadoDate
+            ? "projeto assinado · registre a conclusão para o prazo começar a contar"
+            : "falta a assinatura do projeto · sem ela o prazo não começa";
           out.push({
             key: `implantacao-${p.id}`,
-            bloco: "programar", ordem: 40,
-            icon: FileSignature, iconCls: "text-cyan-600",
+            bloco: demais ? "atrasado" : "programar",
+            ordem: demais ? -1000 - excedenteUteis(p) : 40,
+            icon: FileSignature, iconCls: demais ? "text-red-600" : "text-cyan-600",
             verbo: "Fechar a implantação",
             onde: p.name,
-            porque: p.projetoAssinadoDate
-              ? "projeto assinado · registre a conclusão para o prazo começar a contar"
-              : "falta a assinatura do projeto · sem ela o prazo não começa",
-            badge: "sem marco zero", tone: "muted",
+            porque: u !== null && u > 0
+              ? `${rotuloUteis(u)} na implantação (limite ${cfg.limiteUteis}) · ${motivo}`
+              : motivo,
+            badge: demais ? `${u}d úteis` : "sem marco zero",
+            tone: demais ? "red" : "muted",
             onOpen: () => navigate(`/projects/${p.id}`),
           });
           continue;

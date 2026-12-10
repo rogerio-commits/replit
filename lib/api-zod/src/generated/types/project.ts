@@ -73,6 +73,11 @@ export interface Project {
      */
   readonly faseDesdeDate?: string | null;
   /**
+     * Dias úteis parados na fase atual, descontando fins de semana, feriados e recesso. Calculado pelo servidor porque o calendário mora no banco.
+     * @nullable
+     */
+  readonly diasUteisNaFase?: number | null;
+  /**
      * Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). Nulo = a implantação não fechou e o relógio não começou.
      * @nullable
      */

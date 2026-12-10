@@ -224,16 +224,35 @@ criação se nunca mudou de fase — que é o caso do projeto vendido e nunca
 medido). `artifacts/api-server/src/lib/fase-desde.ts`, uma consulta só para a
 listagem inteira; `faseDesdeDe()` para as rotas de detalhe.
 
-**A regra que evita alarme falso** (`artifacts/ulimax/src/lib/fase-parada.ts`):
-só três fases contam como **espera**, onde ninguém está trabalhando e tempo é
-sempre dinheiro no chão — `a_iniciar` (medição), `em_aprovacao` (arquitetura),
-`aguardando_instalacao`. Nas fases de trabalho (Projeto, Implantação, Produção,
-Instalação) o número aparece como informação, sem cor: produção legitimamente
-leva 60 dias, e quem julga ali é o prazo, não o relógio.
+**Limite por fase, em dias úteis** (`artifacts/ulimax/src/lib/fase-parada.ts`,
+`FASES_DE_RISCO`). Quatro fases têm relógio; as de trabalho (Projeto, Produção,
+Instalação) não, porque ali o tempo é trabalho acontecendo e quem julga é o
+prazo — produção legitimamente leva 60 dias. Nelas o número aparece sem cor.
 
-`DIAS_PARA_INCOMODAR = 15` é escolha arbitrária e está marcada como tal no
-código. Ela só decide quando o aviso **acende**; a ordenação por tempo parado é
-contínua, então 60 dias sempre vem antes de 20 com ou sem esse número.
+| Fase | Limite | Por quê |
+|---|---|---|
+| A Iniciar | 10 úteis | esperando agendar/fazer a medição |
+| Na Arquitetura | 10 úteis | esperando terceiro responder |
+| **Implantação** | **5 úteis** | **depende só de informação no sistema** |
+| Ag. Instalação | 10 úteis | esperando destravar a instalação |
+
+O limite da Implantação é **regra do negócio dada pelo gestor**, não escolha
+minha: a fase não depende de fábrica nem de terceiro, só de alimentar o
+sistema — e é ela que destrava o marco zero do prazo contratual. Projeto parado
+nela é venda feita que ainda não começou a contar. Os 10 úteis das outras três
+são escolha minha e estão marcados como tal no código.
+
+A contagem é em **dias úteis vindos do servidor** (`diasUteisNaFase`), não do
+navegador: dia útil depende do calendário de feriados, que mora no banco —
+contar nos dois lugares daria dois números. Sem o número do servidor há um
+fallback aproximado (limite × 1,4 em dias corridos) para não ficar cego.
+
+O `attentionScore` pesa o **excedente do limite da fase**, não o tempo
+absoluto: 7 úteis na Implantação (limite 5) pesa igual a 12 na arquitetura
+(limite 10). Dobrar o limite pinta vermelho.
+
+O selo escreve a unidade: "7d úteis" em fase de risco, "23d" em fase de
+trabalho. Mistura de unidade sem rótulo é como se lê um número errado.
 
 Defeito que isso corrige: a linha "Cobrar a aprovação" na Fila tinha `ordem: 50`
 fixa — **projeto travado 60 dias na arquitetura empatava com um de 2 dias**. E o

@@ -2873,6 +2873,10 @@ components:
           type: ["string", "null"]
           readOnly: true
           description: Desde quando o projeto está na fase atual (última transição registrada, ou a criação). Derivado do histórico de fases.
+        diasUteisNaFase:
+          type: ["integer", "null"]
+          readOnly: true
+          description: Dias úteis parados na fase atual, descontando fins de semana, feriados e recesso. Calculado pelo servidor porque o calendário mora no banco.
         prazoEntregaDate:
           type: ["string", "null"]
           readOnly: true

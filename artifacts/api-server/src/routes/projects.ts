@@ -4,7 +4,7 @@ import { projectsTable, membersTable, projectMembersTable, checklistItemsTable, 
 import { requireGestor, requireExecutorOrGestor } from "../middlewares/requireAuth";
 import { logAudit, diffObjects } from "../lib/audit";
 import { runAutomations } from "../lib/automation-engine";
-import { carregarFeriados, prazoEntrega } from "../lib/dias-uteis";
+import { carregarFeriados, prazoEntrega, contaDiasUteis } from "../lib/dias-uteis";
 import { carregarFaseDesde, faseDesdeDe } from "../lib/fase-desde";
 import { and, eq, inArray, count, isNull, sql } from "drizzle-orm";
 import {
@@ -104,6 +104,17 @@ async function projectRow(
      * histórico de fases. É o "card aging": o cliente deriva os dias daqui.
      */
     faseDesdeDate: faseDesde ?? p.createdAt.toISOString(),
+    /**
+     * Dias ÚTEIS parados na fase atual. Vem do servidor porque dia útil
+     * depende do calendário de feriados, que mora no banco — o navegador não
+     * tem como contar. É o número que a Implantação é cobrada por: ela
+     * depende só de informação entrando no sistema, então 5 úteis é o teto.
+     */
+    diasUteisNaFase: contaDiasUteis(
+      (faseDesde ?? p.createdAt.toISOString()).split("T")[0],
+      hojeSP(),
+      feriados,
+    ),
 
     materialType: p.materialType ?? null,
     approvalStatus: p.approvalStatus ?? null,
