@@ -72,13 +72,16 @@ export const FAROL_META: Record<FarolLevel, { label: string; dot: string; chip: 
   yellow: {
     label: "Atenção", dot: "bg-amber-400",
     chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800/40",
-    card: "border-2 border-amber-400 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/25",
+    card: "border-2 border-amber-500 bg-amber-100/80 dark:border-amber-500/80 dark:bg-amber-950/45",
     emoji: "🟡",
   },
   green: {
     label: "Em dia", dot: "bg-emerald-500",
     chip: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/40",
-    card: "",
+    // Azul, e não verde: verde é a cor que o olho ignora, e o gestor pediu
+    // para o "em dia" ser visível também. Borda de 1px contra os 2px do
+    // amarelo e do vermelho — tem cor, mas não compete com quem pede ação.
+    card: "border border-sky-400 bg-sky-50/80 dark:border-sky-700 dark:bg-sky-950/40",
     emoji: "🟢",
   },
 };

@@ -192,7 +192,9 @@ function TaskCard({ task, isDragging = false }: { task: TaskItem; isDragging?: b
   const dias = diasDoPrazo(task);
   const nivel: FarolLevel | null =
     overdue ? "red" : dias !== null && dias >= 0 && dias <= 3 ? "yellow" : null;
-  const meta = nivel ? FAROL_META[nivel] : null;
+  // Tarefa concluída fica neutra: não há prazo a cumprir, então nem "em dia"
+  // nem alerta — azul ali só poluiria a coluna de concluídas.
+  const meta = nivel ? FAROL_META[nivel] : task.status === "done" ? null : FAROL_META.green;
   return (
     <div
       data-testid={`kanban-card-task-${task.id}`}
@@ -382,6 +384,9 @@ function ProjectCard({
   const nivel: FarolLevel = overdue ? "red" : (farol ?? "green");
   const meta = FAROL_META[nivel];
   const pedeAcao = nivel !== "green";
+  // Sem farol calculado não há o que afirmar: o cartão fica neutro em vez de
+  // mentir "em dia" em azul.
+  const temCor = farol !== undefined || overdue;
   const pct = project.taskTotal > 0 ? Math.round((project.taskDone / project.taskTotal) * 100) : null;
   const nomesEquipe = (project.participants ?? [])
     .map((pt) => pt.memberName)
@@ -392,10 +397,10 @@ function ProjectCard({
   return (
     <div
       data-testid={`kanban-card-project-${project.id}`}
-      title={pedeAcao && farol ? `${meta.label}: ${sinais?.avisos.map((a) => a.texto).join(" · ") || "ver detalhes"}` : undefined}
+      title={temCor ? `${meta.label}: ${sinais?.avisos.map((a) => a.texto).join(" · ") || "sem pendências"}` : undefined}
       className={cn(
         "rounded-lg p-3 space-y-2 shadow-sm select-none cursor-pointer",
-        pedeAcao ? meta.card : "bg-card border",
+        temCor ? meta.card : "bg-card border",
         isDragging ? "shadow-xl rotate-1 opacity-90 ring-2 ring-primary/30" : "hover:shadow-md transition-shadow",
       )}
     >
@@ -403,7 +408,7 @@ function ProjectCard({
       <div className="flex items-start gap-2">
         {/* Com o cartão pintado, o ponto viraria redundante — fica só no
             cartão neutro, onde ainda é o único sinal da situação. */}
-        {!pedeAcao && farol && (
+        {!temCor && farol && (
           <span
             className={cn("h-2.5 w-2.5 rounded-full shrink-0 mt-1.5", meta.dot)}
             title={`Situação da obra: ${meta.label}`}

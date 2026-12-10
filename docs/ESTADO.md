@@ -300,8 +300,17 @@ Antes a situação do cartão de projeto era um ponto de 2,5 px, e o único sina
 forte era uma borda vermelha fina no atraso de data. Agora o **cartão inteiro**
 fica amarelo ou vermelho (`FAROL_META[...].card`, borda 2px + fundo tênue).
 
-Verde fica **neutro de propósito**: se tudo tem cor, nada tem cor. O que faz o
-amarelo e o vermelho saltarem é a maioria dos cartões ser cinza.
+Os três níveis têm cor, com **peso diferente**: vermelho e amarelo levam borda
+de 2 px, o "em dia" leva 1 px. Assim o cartão tranquilo tem cor sem competir
+com quem pede ação.
+
+O "em dia" é **azul, não verde** — decisão do gestor, e verde é justamente a
+cor que o olho aprende a ignorar. Azul também sobrevive ao daltonismo mais
+comum. O risco era o cartão azul sumir na coluna "Em Produção", que já tem
+fundo azul; conferido renderizado, a borda `sky-400` segura o contraste.
+
+Cartão sem farol calculado fica **neutro**, não azul: afirmar "em dia" sem ter
+a conta seria mentir. Tarefa concluída idem — não há prazo a cumprir.
 
 Projeto: o nível é o **pior entre o farol e o atraso da data da fase** — o
 farol olha tarefas e prazo contratual, não a data de cada etapa, então os dois
@@ -309,9 +318,9 @@ podem discordar, e cartão que pede ação não pode parecer tranquilo.
 Tarefa: vermelho se venceu, amarelo se vence em até 3 dias — a mesma régua de
 "vence em breve" do farol de projeto, para não existirem duas no sistema.
 
-Além da cor, um ícone de alerta entra ao lado do título: cor sozinha exclui
-quem não distingue vermelho de verde. O ponto do farol fica só no cartão
-neutro, onde ainda é o único sinal.
+Além da cor, um ícone de alerta entra ao lado do título dos que pedem ação:
+cor sozinha exclui quem não distingue vermelho de verde. O ponto do farol só
+sobrevive no cartão neutro, onde é o único sinal restante.
 
 Conferido renderizado (claro e escuro, com o CSS do build) antes de subir — o
 risco era texto apagado ficar ilegível sobre o fundo tingido no tema escuro.
