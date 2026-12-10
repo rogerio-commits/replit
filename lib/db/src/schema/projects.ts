@@ -2,7 +2,10 @@ import { pgTable, text, serial, timestamp, integer, pgEnum, boolean } from "driz
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
-export const projectStatusEnum = pgEnum("project_status", ["a_iniciar", "em_projeto", "em_aprovacao", "em_producao", "aguardando_instalacao", "em_instalacao"]);
+// A ordem aqui é a ordem das fases. `em_implantacao` entra entre a aprovação da
+// arquitetura e a produção: é onde o projeto aprovado casa com a medição da obra
+// e vira projeto executivo. O fim dessa fase é o MARCO ZERO do prazo contratual.
+export const projectStatusEnum = pgEnum("project_status", ["a_iniciar", "em_projeto", "em_aprovacao", "em_implantacao", "em_producao", "aguardando_instalacao", "em_instalacao"]);
 export const projectPriorityEnum = pgEnum("project_priority", ["low", "medium", "high"]);
 export const projectMaterialTypeEnum = pgEnum("project_material_type", ["madeira", "aluminio"]);
 
@@ -20,6 +23,34 @@ export const projectsTable = pgTable("projects", {
   producaoFinalDate: text("producao_final_date"),
   medicaoDate: text("medicao_date"),
   instalacaoStartDate: text("instalacao_start_date"),
+
+  /**
+   * O prazo contratual, como ele é escrito no contrato: um número de dias
+   * úteis, não uma data. Na venda ninguém sabe QUANDO termina, porque a
+   * contagem só começa depois da medição e da assinatura do projeto — então
+   * guardar a data seria guardar um palpite.
+   *
+   * A data limite é derivada: implantacaoFinalDate + prazoDiasUteis, pulando
+   * fins de semana, feriados e recesso (ver `lib/dias-uteis.ts` no servidor).
+   * O prazo conta até a ENTREGA EM OBRA; não há prazo contratual de instalação.
+   */
+  prazoDiasUteis: integer("prazo_dias_uteis"),
+
+  /** Assinatura do cliente no projeto — pré-requisito da implantação. */
+  projetoAssinadoDate: text("projeto_assinado_date"),
+
+  // Implantação: projeto aprovado + medição da obra → projeto executivo.
+  // `implantacaoFinalDate` é o marco zero da contagem do prazo.
+  implantacaoStartDate: text("implantacao_start_date"),
+  implantacaoEndDate: text("implantacao_end_date"),
+  implantacaoFinalDate: text("implantacao_final_date"),
+
+  // Entrega em obra: a linha de chegada do contrato.
+  // `entregaFinalDate` é o que se compara com o prazo derivado. Separar da
+  // produção é o que prova que o produto ficou pronto no prazo mesmo quando a
+  // entrega esperou a obra ficar pronta para receber.
+  entregaPrevistaDate: text("entrega_prevista_date"),
+  entregaFinalDate: text("entrega_final_date"),
   materialType: projectMaterialTypeEnum("material_type"),
   approvalStatus: text("approval_status").$type<"pending" | "approved" | "rejected">(),
   approvalNote: text("approval_note"),

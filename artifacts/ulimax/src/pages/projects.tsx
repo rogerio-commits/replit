@@ -87,6 +87,7 @@ const STATUS_MAP: Record<string, string> = {
   "a iniciar": "a_iniciar", "a_iniciar": "a_iniciar",
   "em projeto": "em_projeto", "em_projeto": "em_projeto",
   "em aprovação": "em_aprovacao", "em aprovacao": "em_aprovacao", "em_aprovacao": "em_aprovacao",
+  "implantação": "em_implantacao", "implantacao": "em_implantacao", "em_implantacao": "em_implantacao",
   "em produção": "em_producao", "em producao": "em_producao", "em_producao": "em_producao",
   "aguardando instalação": "aguardando_instalacao", "aguardando instalacao": "aguardando_instalacao", "aguardando_instalacao": "aguardando_instalacao",
   "em instalação": "em_instalacao", "em instalacao": "em_instalacao", "em_instalacao": "em_instalacao",
@@ -161,11 +162,14 @@ function downloadTemplate() {
 const projectSchema = z.object({
   name: z.string().min(1, "Nome obrigatório"),
   description: z.string().optional(),
-  status: z.enum(["a_iniciar", "em_projeto", "em_aprovacao", "em_producao", "aguardando_instalacao", "em_instalacao"]),
+  status: z.enum(["a_iniciar", "em_projeto", "em_aprovacao", "em_implantacao", "em_producao", "aguardando_instalacao", "em_instalacao"]),
   priority: z.enum(["low", "medium", "high"]),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   finalDate: z.string().optional(),
+  // Prazo contratado em dias úteis. Fica como string porque é o que o <input>
+  // devolve; vira número no envio.
+  prazoDiasUteis: z.string().optional(),
   producaoStartDate: z.string().optional(),
   producaoEndDate: z.string().optional(),
   producaoFinalDate: z.string().optional(),
@@ -183,6 +187,7 @@ const STATUS_LABELS: Record<string, string> = {
   a_iniciar: "A Iniciar",
   em_projeto: "Em Projeto",
   em_aprovacao: "Na Arquitetura",
+  em_implantacao: "Implantação",
   em_producao: "Em Produção",
   aguardando_instalacao: "Aguardando Instalação",
   em_instalacao: "Em Instalação",
@@ -192,6 +197,7 @@ const STATUS_ORDER: Record<string, number> = {
   a_iniciar: 0,
   em_projeto: 1,
   em_aprovacao: 2,
+  em_implantacao: 2.5,
   em_producao: 3,
   aguardando_instalacao: 4,
   em_instalacao: 5,
@@ -210,6 +216,7 @@ function getStatusColor(status: string) {
     case "a_iniciar":            return "bg-slate-100 text-slate-700 border-slate-300";
     case "em_projeto":           return "bg-violet-100 text-violet-700 border-violet-300";
     case "em_aprovacao":         return "bg-purple-100 text-purple-700 border-purple-300";
+    case "em_implantacao":       return "bg-cyan-100 text-cyan-700 border-cyan-300";
     case "em_producao":          return "bg-blue-100 text-blue-700 border-blue-300";
     case "aguardando_instalacao":return "bg-amber-100 text-amber-700 border-amber-300";
     case "em_instalacao":        return "bg-green-100 text-green-700 border-green-300";
@@ -292,7 +299,7 @@ export default function Projects() {
   const initialStatus = useMemo(() => {
     const p = new URLSearchParams(searchStr);
     const s = p.get("status");
-    const valid = ["a_iniciar","em_projeto","em_aprovacao","em_producao","aguardando_instalacao","em_instalacao"];
+    const valid = ["a_iniciar","em_projeto","em_aprovacao","em_implantacao","em_producao","aguardando_instalacao","em_instalacao"];
     return s && valid.includes(s) ? s : "all";
   }, [searchStr]);
 
@@ -386,7 +393,15 @@ export default function Projects() {
   });
 
   const onSubmit = (data: ProjectFormValues) => {
-    createProject.mutate({ data }, {
+    // O form guarda o prazo como texto (é o que o input devolve); a API quer
+    // número. Vazio não vira 0 — vira ausente.
+    const { prazoDiasUteis, ...resto } = data;
+    const prazo = Number(prazoDiasUteis);
+    const payload = {
+      ...resto,
+      ...(Number.isFinite(prazo) && prazo > 0 ? { prazoDiasUteis: Math.trunc(prazo) } : {}),
+    };
+    createProject.mutate({ data: payload }, {
       onSuccess: async (project) => {
         for (const memberId of Array.from(selectedMemberIds)) {
           await addMember.mutateAsync({ id: project.id, data: { memberId } });
@@ -766,10 +781,20 @@ export default function Projects() {
                   )} />
                   {!showAllFields && (
                     <>
-                      <FormField control={form.control} name="finalDate" render={({ field }) => (
+                      {/* O contrato diz "X dias úteis", não uma data: na venda
+                          ninguém sabe quando termina, porque a contagem só
+                          começa depois da implantação. Pedir data aqui era
+                          pedir um palpite — e o palpite ia para o campo de
+                          data REALIZADA, o que escondia o projeto do farol. */}
+                      <FormField control={form.control} name="prazoDiasUteis" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Prazo de Entrega (Data Final)</FormLabel>
-                          <FormControl><Input type="date" {...field} /></FormControl>
+                          <FormLabel>Prazo contratado (dias úteis)</FormLabel>
+                          <FormControl>
+                            <Input type="number" min={1} placeholder="90" {...field} />
+                          </FormControl>
+                          <p className="text-[11px] text-muted-foreground">
+                            Como está no contrato. A contagem começa quando a <span className="font-medium text-foreground">implantação</span> for concluída e vai até a <span className="font-medium text-foreground">entrega em obra</span> — o sistema calcula a data limite descontando fins de semana, feriados e recesso.
+                          </p>
                           <FormMessage />
                         </FormItem>
                       )} />
@@ -798,6 +823,8 @@ export default function Projects() {
                             <SelectItem value="a_iniciar">A Iniciar</SelectItem>
                             <SelectItem value="em_projeto">Em Projeto</SelectItem>
                             <SelectItem value="em_aprovacao">Em Aprovação</SelectItem>
+                <SelectItem value="em_implantacao">Implantação</SelectItem>
+                            <SelectItem value="em_implantacao">Implantação</SelectItem>
                             <SelectItem value="em_producao">Em Produção</SelectItem>
                             <SelectItem value="aguardando_instalacao">Aguardando Instalação</SelectItem>
                             <SelectItem value="em_instalacao">Em Instalação</SelectItem>
@@ -847,6 +874,16 @@ export default function Projects() {
                       </FormItem>
                     )} />
                   </div>
+                  <FormField control={form.control} name="prazoDiasUteis" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Prazo contratado (dias úteis)</FormLabel>
+                      <FormControl><Input type="number" min={1} placeholder="90" {...field} /></FormControl>
+                      <p className="text-[11px] text-muted-foreground">
+                        Conta da conclusão da implantação até a entrega em obra.
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
                   <div className="grid grid-cols-3 gap-3">
                     <FormField control={form.control} name="producaoStartDate" render={({ field }) => (
                       <FormItem>
@@ -981,6 +1018,7 @@ export default function Projects() {
                 <SelectItem value="a_iniciar">A Iniciar</SelectItem>
                 <SelectItem value="em_projeto">Em Projeto</SelectItem>
                 <SelectItem value="em_aprovacao">Em Aprovação</SelectItem>
+                <SelectItem value="em_implantacao">Implantação</SelectItem>
                 <SelectItem value="em_producao">Em Produção</SelectItem>
                 <SelectItem value="aguardando_instalacao">Aguard. Instalação</SelectItem>
                 <SelectItem value="em_instalacao">Em Instalação</SelectItem>

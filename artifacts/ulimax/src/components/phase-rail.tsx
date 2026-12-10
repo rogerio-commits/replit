@@ -20,7 +20,8 @@ import { cn } from "@/lib/utils";
 import { Dica } from "@/components/dica";
 import {
   Check, ChevronDown, ChevronRight, Ruler, PencilRuler, BadgeCheck,
-  Factory, Truck, Wrench, ArrowRight, GripVertical, History,
+  Factory, Truck, Wrench, ArrowRight, GripVertical, History, FileSignature,
+  PackageCheck,
 } from "lucide-react";
 
 // ── Trilho de Fases ──────────────────────────────────────────────────────────
@@ -31,8 +32,11 @@ import {
 
 type DateKey =
   | "medicaoDate" | "startDate" | "endDate" | "finalDate"
+  | "projetoAssinadoDate"
+  | "implantacaoStartDate" | "implantacaoEndDate" | "implantacaoFinalDate"
   | "producaoStartDate" | "producaoEndDate" | "producaoFinalDate"
-  | "instalacaoStartDate";
+  | "instalacaoStartDate"
+  | "entregaPrevistaDate" | "entregaFinalDate";
 
 const DATE_LABELS: Record<string, string> = {
   medicaoDate: "Medição",
@@ -43,10 +47,16 @@ const DATE_LABELS: Record<string, string> = {
   producaoEndDate: "Fim estimado da produção",
   producaoFinalDate: "Produção concluída em",
   instalacaoStartDate: "Instalação prevista",
+  projetoAssinadoDate: "Projeto assinado pelo cliente",
+  implantacaoStartDate: "Início da implantação",
+  implantacaoEndDate: "Fim estimado da implantação",
+  implantacaoFinalDate: "Implantação concluída em",
+  entregaPrevistaDate: "Entrega prevista em obra",
+  entregaFinalDate: "Entregue em obra em",
 };
 
 const STATUS_ORDER = [
-  "a_iniciar", "em_projeto", "em_aprovacao", "em_producao",
+  "a_iniciar", "em_projeto", "em_aprovacao", "em_implantacao", "em_producao",
   "aguardando_instalacao", "em_instalacao",
 ] as const;
 
@@ -65,12 +75,26 @@ const PHASES: {
     { key: "finalDate", label: "Concluído em" },
   ]},
   { status: "em_aprovacao", label: "Arquitetura", icon: BadgeCheck, fields: [] },
+  // Implantação: o projeto aprovado casa com a medição da obra e vira projeto
+  // executivo. "Concluída em" é o MARCO ZERO do prazo contratual — é a data
+  // mais importante do trilho, porque é dela que sai o prazo de entrega.
+  { status: "em_implantacao", label: "Implantação", icon: FileSignature, fields: [
+    { key: "projetoAssinadoDate", label: "Projeto assinado" },
+    { key: "implantacaoStartDate", label: "Início" },
+    { key: "implantacaoEndDate", label: "Fim estimado", deadline: true },
+    { key: "implantacaoFinalDate", label: "Concluída em" },
+  ]},
   { status: "em_producao", label: "Produção", icon: Factory, fields: [
     { key: "producaoStartDate", label: "Início" },
     { key: "producaoEndDate", label: "Fim estimado", deadline: true },
     { key: "producaoFinalDate", label: "Concluída em" },
   ]},
-  { status: "aguardando_instalacao", label: "Ag. Instalação", icon: Truck, fields: [
+  // A entrega em obra é a linha de chegada do CONTRATO (não há prazo
+  // contratual de instalação). Fica separada da produção de propósito: produto
+  // pronto no prazo com entrega depois é atraso da obra, não da fábrica.
+  { status: "aguardando_instalacao", label: "Entrega", icon: PackageCheck, fields: [
+    { key: "entregaPrevistaDate", label: "Entrega prevista", deadline: true },
+    { key: "entregaFinalDate", label: "Entregue em" },
     { key: "instalacaoStartDate", label: "Instalação prevista" },
   ]},
   { status: "em_instalacao", label: "Instalação", icon: Wrench, fields: [] },
@@ -150,6 +174,130 @@ function isoAddDays(iso: string, days: number): string {
   const d = new Date(iso.split("T")[0] + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A faixa do prazo contratual — o número que o cliente cobra.
+ *
+ * O contrato é "X dias úteis", e a contagem só começa quando a implantação
+ * fecha. Então esta faixa tem três estados, e os três dizem a verdade:
+ * sem prazo definido, prazo definido mas relógio parado, e relógio correndo
+ * com data limite. O prazo conta até a ENTREGA EM OBRA — instalação não tem
+ * prazo contratual.
+ *
+ * A data limite vem calculada do servidor (`prazoEntregaDate`), onde vive o
+ * calendário de feriados e recesso. Aqui só se compara e se pinta.
+ */
+function FaixaPrazo({
+  project, canEdit, onSavePrazo,
+}: {
+  project: Project;
+  canEdit: boolean;
+  onSavePrazo: (dias: number | null) => void;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [rascunho, setRascunho] = useState("");
+
+  const dias = project.prazoDiasUteis ?? null;
+  const zero = project.implantacaoFinalDate?.split("T")[0] ?? null;
+  const limite = project.prazoEntregaDate?.split("T")[0] ?? null;
+  const entregue = project.entregaFinalDate?.split("T")[0] ?? null;
+
+  function abrir() {
+    if (!canEdit) return;
+    setRascunho(dias ? String(dias) : "");
+    setEditando(true);
+  }
+
+  function salvar() {
+    const n = Number(rascunho);
+    onSavePrazo(Number.isFinite(n) && n > 0 ? Math.trunc(n) : null);
+    setEditando(false);
+  }
+
+  // Veredito: entregue antes ou depois do prazo. É o número que mede a empresa.
+  let veredito: { texto: string; cls: string } | null = null;
+  if (limite && entregue) {
+    const d = Math.round(
+      (new Date(entregue + "T00:00:00").getTime() - new Date(limite + "T00:00:00").getTime()) / 86_400_000,
+    );
+    veredito =
+      d <= 0
+        ? { texto: d === 0 ? "entregue no último dia do prazo" : `entregue ${Math.abs(d)} dias antes do prazo`, cls: "text-emerald-600 dark:text-emerald-400" }
+        : { texto: `entregue ${d} dias depois do prazo`, cls: "text-red-600 dark:text-red-400" };
+  }
+
+  const restam = limite && !entregue ? daysFromToday(limite) : null;
+  const tomRestam =
+    restam === null ? "" :
+    restam < 0 ? "text-red-600 dark:text-red-400" :
+    restam <= 10 ? "text-amber-600 dark:text-amber-400" :
+    "text-foreground";
+
+  return (
+    <div className="px-4 py-2.5 border-b border-border bg-muted/30 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Prazo contratual
+      </span>
+
+      {editando ? (
+        <span className="flex items-center gap-1">
+          <input
+            type="number"
+            min={1}
+            autoFocus
+            value={rascunho}
+            onChange={(e) => setRascunho(e.target.value)}
+            onBlur={salvar}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") salvar();
+              if (e.key === "Escape") setEditando(false);
+            }}
+            className="h-6 w-16 rounded border border-input bg-background px-1.5 text-xs"
+          />
+          <span className="text-muted-foreground">dias úteis</span>
+        </span>
+      ) : dias ? (
+        <button
+          type="button"
+          onClick={abrir}
+          className={cn("font-medium", canEdit && "hover:underline decoration-dotted")}
+          title={canEdit ? "Clique para alterar o prazo contratado" : undefined}
+        >
+          {dias} dias úteis
+        </button>
+      ) : canEdit ? (
+        <button type="button" onClick={abrir} className="text-muted-foreground hover:text-foreground hover:underline decoration-dotted">
+          definir prazo contratado
+        </button>
+      ) : (
+        <span className="text-muted-foreground">sem prazo contratado</span>
+      )}
+
+      {dias !== null && !zero && (
+        <span className="text-muted-foreground">
+          · o relógio começa quando a <strong className="font-medium text-foreground">implantação</strong> for concluída
+        </span>
+      )}
+
+      {limite && (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-muted-foreground">·</span>
+          <span>
+            entrega em obra até{" "}
+            <strong className={cn("font-semibold", veredito ? "" : tomRestam)}>{fmtBr(limite)}</strong>
+          </span>
+          {veredito ? (
+            <span className={cn("font-medium", veredito.cls)}>({veredito.texto})</span>
+          ) : restam !== null ? (
+            <span className={cn("font-medium", tomRestam)}>
+              ({restam < 0 ? `${Math.abs(restam)} dias em atraso` : restam === 0 ? "é hoje" : `faltam ${restam} dias`})
+            </span>
+          ) : null}
+        </span>
+      )}
+    </div>
+  );
 }
 
 function PhaseTimeline({
@@ -302,6 +450,19 @@ export function PhaseRail({
         </button>
       </div>
       {historyOpen && <DateHistoryDialog projectId={project.id} onClose={() => setHistoryOpen(false)} />}
+      <FaixaPrazo
+        project={project}
+        canEdit={canEdit}
+        onSavePrazo={(dias) =>
+          updateProject.mutate(
+            { id: project.id, data: { prazoDiasUteis: dias ?? undefined } },
+            {
+              onSuccess: () => { toast({ title: "Prazo contratado salvo ✓" }); invalidate(); },
+              onError: () => toast({ title: "Não foi possível salvar o prazo", variant: "destructive" }),
+            },
+          )
+        }
+      />
       <PhaseTimeline project={project} canEdit={canEdit} isCampo={isCampo} onSave={(k, iso) => saveField(k, iso)} />
 
       <div className="divide-y divide-border">

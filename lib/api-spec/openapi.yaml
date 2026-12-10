@@ -87,7 +87,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [a_iniciar, em_projeto, em_aprovacao, em_producao, aguardando_instalacao, em_instalacao]
+            enum: [a_iniciar, em_projeto, em_aprovacao, em_implantacao, em_producao, aguardando_instalacao, em_instalacao]
         - name: priority
           in: query
           schema:
@@ -2824,7 +2824,7 @@ components:
           type: ["string", "null"]
         status:
           type: string
-          enum: [a_iniciar, em_projeto, em_aprovacao, em_producao, aguardando_instalacao, em_instalacao]
+          enum: [a_iniciar, em_projeto, em_aprovacao, em_implantacao, em_producao, aguardando_instalacao, em_instalacao]
         priority:
           type: string
           enum: [low, medium, high]
@@ -2848,6 +2848,28 @@ components:
           type: ["string", "null"]
         instalacaoStartDate:
           type: ["string", "null"]
+        prazoDiasUteis:
+          type: ["integer", "null"]
+          description: Prazo contratado em dias úteis. A contagem começa quando a implantação é concluída e vai até a entrega em obra.
+        projetoAssinadoDate:
+          type: ["string", "null"]
+          description: Assinatura do cliente no projeto — pré-requisito da implantação.
+        implantacaoStartDate:
+          type: ["string", "null"]
+        implantacaoEndDate:
+          type: ["string", "null"]
+        implantacaoFinalDate:
+          type: ["string", "null"]
+          description: Marco zero do prazo contratual. Projeto aprovado casado com a medição da obra.
+        entregaPrevistaDate:
+          type: ["string", "null"]
+        entregaFinalDate:
+          type: ["string", "null"]
+          description: Entrega em obra realizada — a linha de chegada do contrato.
+        prazoEntregaDate:
+          type: ["string", "null"]
+          readOnly: true
+          description: Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). Nulo = a implantação não fechou e o relógio não começou.
         materialType:
           type: ["string", "null"]
           enum: [madeira, aluminio]
@@ -2894,7 +2916,7 @@ components:
           type: string
         status:
           type: string
-          enum: [a_iniciar, em_projeto, em_aprovacao, em_producao, aguardando_instalacao, em_instalacao]
+          enum: [a_iniciar, em_projeto, em_aprovacao, em_implantacao, em_producao, aguardando_instalacao, em_instalacao]
         priority:
           type: string
           enum: [low, medium, high]
@@ -2913,6 +2935,21 @@ components:
         medicaoDate:
           type: string
         instalacaoStartDate:
+          type: string
+        prazoDiasUteis:
+          type: integer
+          minimum: 1
+        projetoAssinadoDate:
+          type: string
+        implantacaoStartDate:
+          type: string
+        implantacaoEndDate:
+          type: string
+        implantacaoFinalDate:
+          type: string
+        entregaPrevistaDate:
+          type: string
+        entregaFinalDate:
           type: string
         materialType:
           type: string
@@ -2928,7 +2965,7 @@ components:
           type: string
         status:
           type: string
-          enum: [a_iniciar, em_projeto, em_aprovacao, em_producao, aguardando_instalacao, em_instalacao]
+          enum: [a_iniciar, em_projeto, em_aprovacao, em_implantacao, em_producao, aguardando_instalacao, em_instalacao]
         priority:
           type: string
           enum: [low, medium, high]
@@ -2947,6 +2984,21 @@ components:
         medicaoDate:
           type: string
         instalacaoStartDate:
+          type: string
+        prazoDiasUteis:
+          type: integer
+          minimum: 1
+        projetoAssinadoDate:
+          type: string
+        implantacaoStartDate:
+          type: string
+        implantacaoEndDate:
+          type: string
+        implantacaoFinalDate:
+          type: string
+        entregaPrevistaDate:
+          type: string
+        entregaFinalDate:
           type: string
         materialType:
           type: string
@@ -3310,7 +3362,7 @@ components:
             em_producao: { type: integer }
             aguardando_instalacao: { type: integer }
             em_instalacao: { type: integer }
-          required: [a_iniciar, em_projeto, em_aprovacao, em_producao, aguardando_instalacao, em_instalacao]
+          required: [a_iniciar, em_projeto, em_aprovacao, em_implantacao, em_producao, aguardando_instalacao, em_instalacao]
         tasksByStatus:
           type: object
           properties:

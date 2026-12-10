@@ -6,6 +6,7 @@ import { spToday } from "./daily-reminders";
 const ACTIVE_PROJECT_STATUSES = [
   "em_projeto",
   "em_aprovacao",
+  "em_implantacao",
   "em_producao",
   "aguardando_instalacao",
   "em_instalacao",

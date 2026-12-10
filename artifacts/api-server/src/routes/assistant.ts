@@ -22,6 +22,7 @@ const PROJECT_STATUS_PT: Record<string, string> = {
   a_iniciar: "A Iniciar",
   em_projeto: "Em Projeto",
   em_aprovacao: "Em Aprovação",
+  em_implantacao: "Implantação",
   em_producao: "Em Produção",
   aguardando_instalacao: "Aguardando Instalação",
   em_instalacao: "Em Instalação",

@@ -20,7 +20,7 @@ import {
   MapPin, FileText, CalendarClock, Users, ClipboardList, MessageCircle,
   Wrench, FlaskConical, CalendarPlus, HardHat, PartyPopper, CheckSquare,
   ChevronRight, CheckCircle2, XCircle, Hourglass, Ruler, PencilRuler,
-  ListChecks, Eye, Briefcase,
+  ListChecks, Eye, Briefcase, PackageCheck, FileSignature, Truck,
 } from "lucide-react";
 import { VisitRdoActions } from "@/components/visit-rdo-actions";
 import { NewVisitDialog } from "@/components/new-visit-dialog";
@@ -309,6 +309,83 @@ export default function Fila() {
               onOpen: () => navigate(`/projects/${p.id}`),
             });
           }
+        }
+      }
+
+      // ── Prazo contratual ────────────────────────────────────────────────
+      // Quatro cobranças que só existem porque o contrato é em dias úteis
+      // contados da implantação até a entrega em obra.
+      for (const p of meusProjetos) {
+        // 1. Entrega vencida ou chegando. O único atraso que o cliente cobra.
+        if (p.prazoEntregaDate && !p.entregaFinalDate) {
+          const d = daysFromToday(p.prazoEntregaDate);
+          if (d <= 20) {
+            out.push({
+              key: `entrega-prazo-${p.id}`,
+              bloco: d < 0 ? "atrasado" : blocoPorDias(d),
+              ordem: d < 0 ? d - 1000 : d,
+              icon: PackageCheck, iconCls: d < 0 ? "text-red-600" : "text-amber-600",
+              verbo: d < 0 ? "Entregar em obra — prazo vencido" : "Entregar em obra",
+              onde: p.name,
+              porque: `prazo contratual: ${fmtBr(p.prazoEntregaDate)}${
+                p.producaoFinalDate ? " · produção já concluída" : " · produção ainda não concluída"
+              }`,
+              badge: atrasoLabel(d), tone: d < 0 ? "red" : "amber",
+              onOpen: () => navigate(`/projects/${p.id}`),
+            });
+            continue;
+          }
+        }
+
+        // 2. Implantação aberta: o relógio do contrato não começou a contar.
+        if (p.status === "em_implantacao" && !p.implantacaoFinalDate) {
+          out.push({
+            key: `implantacao-${p.id}`,
+            bloco: "programar", ordem: 40,
+            icon: FileSignature, iconCls: "text-cyan-600",
+            verbo: "Fechar a implantação",
+            onde: p.name,
+            porque: p.projetoAssinadoDate
+              ? "projeto assinado · registre a conclusão para o prazo começar a contar"
+              : "falta a assinatura do projeto · sem ela o prazo não começa",
+            badge: "sem marco zero", tone: "muted",
+            onOpen: () => navigate(`/projects/${p.id}`),
+          });
+          continue;
+        }
+
+        // 3. Produto pronto e não entregue: aqui mora o risco silencioso,
+        //    porque a fábrica cumpriu e o prazo continua correndo.
+        if (p.producaoFinalDate && !p.entregaFinalDate && p.status !== "em_instalacao") {
+          const d = -daysFromToday(p.producaoFinalDate);
+          if (d >= 7) {
+            out.push({
+              key: `parado-fabrica-${p.id}`,
+              bloco: "programar", ordem: 45,
+              icon: Truck, iconCls: "text-amber-600",
+              verbo: "Programar a entrega",
+              onde: p.name,
+              porque: `produto pronto há ${d} dias e ainda não entregue em obra`,
+              badge: `${d}d pronto`, tone: "amber",
+              onOpen: () => navigate(`/projects/${p.id}`),
+            });
+            continue;
+          }
+        }
+
+        // 4. Sem prazo contratado: o projeto está fora de qualquer cobrança
+        //    de prazo. Silencioso e perigoso — por isso aparece aqui.
+        if (!p.prazoDiasUteis && p.status !== "a_iniciar" && p.status !== "em_instalacao") {
+          out.push({
+            key: `sem-prazo-${p.id}`,
+            bloco: "programar", ordem: 90,
+            icon: Hourglass, iconCls: "text-muted-foreground",
+            verbo: "Informar o prazo contratado",
+            onde: p.name,
+            porque: "sem dias úteis de contrato, o sistema não cobra a entrega deste projeto",
+            badge: "sem prazo", tone: "muted",
+            onOpen: () => navigate(`/projects/${p.id}`),
+          });
         }
       }
     }

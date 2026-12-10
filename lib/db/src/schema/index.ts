@@ -30,3 +30,4 @@ export * from "./metrics-snapshots";
 export * from "./project-action-plans";
 export * from "./project-action-items";
 export * from "./access-log";
+export * from "./feriados";

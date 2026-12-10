@@ -15,8 +15,26 @@ export interface HealthProject {
   id: number;
   status: string;
   endDate?: string | null;
+  /** Prazo CONTRATUAL de entrega em obra, derivado pelo servidor. */
+  prazoEntregaDate?: string | null;
+  /** Entrega em obra realizada — quando existe, o relógio do contrato parou. */
+  entregaFinalDate?: string | null;
   taskTotal?: number;
   taskDone?: number;
+}
+
+/**
+ * O prazo que o farol deve julgar.
+ *
+ * Existem dois prazos no sistema e eles não têm o mesmo peso: o prazo
+ * contratual de entrega em obra (o que o cliente cobra) e o fim estimado do
+ * desenho (`endDate`, planejamento interno). Quando há contrato, é ele que
+ * manda — e depois da entrega feita não há mais prazo a vencer, porque o
+ * compromisso contratual já foi cumprido (instalação não tem prazo contratual).
+ */
+export function prazoQueConta(p: HealthProject): string | null {
+  if (p.entregaFinalDate) return null;
+  return p.prazoEntregaDate ?? p.endDate ?? null;
 }
 
 export interface ProjectHealth {
@@ -69,7 +87,9 @@ export function computeProjectHealth(project: HealthProject, projectTasks: Healt
   const reasons: string[] = [];
   let level: FarolLevel = "green";
 
-  const endDays = project.endDate ? daysFromToday(project.endDate) : null;
+  const prazo = prazoQueConta(project);
+  const endDays = prazo ? daysFromToday(prazo) : null;
+  const contratual = !!project.prazoEntregaDate && !project.entregaFinalDate;
   const total = project.taskTotal ?? projectTasks.length;
   const done = project.taskDone ?? projectTasks.filter((t) => t.status === "done").length;
   const pct = total > 0 ? Math.round((done / total) * 100) : null;
@@ -80,7 +100,11 @@ export function computeProjectHealth(project: HealthProject, projectTasks: Healt
   }
   if (endDays !== null && endDays < 0) {
     level = "red";
-    reasons.push(`prazo do projeto vencido há ${Math.abs(endDays)}d`);
+    reasons.push(
+      contratual
+        ? `entrega em obra vencida há ${Math.abs(endDays)}d (prazo contratual)`
+        : `prazo do projeto vencido há ${Math.abs(endDays)}d`,
+    );
   }
   if (level !== "red") {
     if (dueSoon > 0) {
@@ -91,7 +115,13 @@ export function computeProjectHealth(project: HealthProject, projectTasks: Healt
       level = "yellow";
       reasons.push(`${stale} tarefa${stale > 1 ? "s" : ""} parada${stale > 1 ? "s" : ""} há ${STALE_DAYS}+ dias`);
     }
-    if (endDays !== null && endDays >= 0 && endDays <= 7 && pct !== null && pct < 70) {
+    // Prazo contratual chegando: avisa mesmo sem olhar o andamento das
+    // tarefas, e com antecedência maior — produzir e entregar esquadria não
+    // se resolve em três dias.
+    if (contratual && endDays !== null && endDays >= 0 && endDays <= 15) {
+      level = "yellow";
+      reasons.push(`entrega em obra em ${endDays}d (prazo contratual)`);
+    } else if (endDays !== null && endDays >= 0 && endDays <= 7 && pct !== null && pct < 70) {
       level = "yellow";
       reasons.push(`fim do projeto em ${endDays}d com ${pct}% concluído`);
     }
@@ -112,8 +142,11 @@ export function attentionScore(
 ): number {
   const base = health.level === "red" ? 1000 : health.level === "yellow" ? 500 : 0;
   let extra = health.overdue * 30;
-  const endDays = project.endDate ? daysFromToday(project.endDate) : null;
-  if (endDays !== null && endDays < 0) extra += Math.min(300, -endDays * 5);
+  const prazo = prazoQueConta(project);
+  const endDays = prazo ? daysFromToday(prazo) : null;
+  // Atraso contratual pesa o dobro: é o único que o cliente cobra.
+  const peso = project.prazoEntregaDate && !project.entregaFinalDate ? 10 : 5;
+  if (endDays !== null && endDays < 0) extra += Math.min(300, -endDays * peso);
   extra += health.dueSoon * 10;
   extra += health.stale * 8;
   if (project.priority === "high") extra += 40;

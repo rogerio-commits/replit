@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 // vencidas e concluídas.
 
 const ACTIVE_STATUSES = new Set([
-  "em_projeto", "em_aprovacao", "em_producao", "aguardando_instalacao", "em_instalacao",
+  "em_projeto", "em_aprovacao", "em_implantacao", "em_producao", "aguardando_instalacao", "em_instalacao",
 ]);
 
 type Unit = "madeira" | "aluminio";

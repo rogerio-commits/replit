@@ -4,6 +4,7 @@ import { projectsTable, membersTable, projectMembersTable, checklistItemsTable, 
 import { requireGestor, requireExecutorOrGestor } from "../middlewares/requireAuth";
 import { logAudit, diffObjects } from "../lib/audit";
 import { runAutomations } from "../lib/automation-engine";
+import { carregarFeriados, prazoEntrega } from "../lib/dias-uteis";
 import { and, eq, inArray, count, isNull, sql } from "drizzle-orm";
 import {
   ListProjectsQueryParams,
@@ -55,12 +56,19 @@ import {
 
 const router = Router();
 
-function projectRow(
+/**
+ * É assíncrona por causa de um campo só: `prazoEntregaDate`, que depende do
+ * calendário de feriados que vive no banco. O calendário fica em cache na
+ * instância, então na prática isto é uma consulta a um Set — mas a conta
+ * precisa acontecer AQUI, num lugar só, senão cada tela inventa o seu prazo.
+ */
+async function projectRow(
   p: typeof projectsTable.$inferSelect,
   participants: { memberId: number; memberName: string; memberAvatarUrl: string | null }[] = [],
   taskTotal = 0,
   taskDone = 0,
 ) {
+  const feriados = await carregarFeriados();
   return {
     id: p.id,
     name: p.name,
@@ -75,6 +83,20 @@ function projectRow(
     producaoFinalDate: p.producaoFinalDate ?? null,
     medicaoDate: p.medicaoDate ?? null,
     instalacaoStartDate: p.instalacaoStartDate ?? null,
+
+    prazoDiasUteis: p.prazoDiasUteis ?? null,
+    projetoAssinadoDate: p.projetoAssinadoDate ?? null,
+    implantacaoStartDate: p.implantacaoStartDate ?? null,
+    implantacaoEndDate: p.implantacaoEndDate ?? null,
+    implantacaoFinalDate: p.implantacaoFinalDate ?? null,
+    entregaPrevistaDate: p.entregaPrevistaDate ?? null,
+    entregaFinalDate: p.entregaFinalDate ?? null,
+    /**
+     * Derivado, somente leitura: marco zero + prazo contratado em dias úteis.
+     * Null significa que a implantação não fechou — o relógio não começou.
+     */
+    prazoEntregaDate: prazoEntrega(p, feriados),
+
     materialType: p.materialType ?? null,
     approvalStatus: p.approvalStatus ?? null,
     approvalNote: p.approvalNote ?? null,
@@ -92,6 +114,7 @@ const PROJECT_STATUS_LABELS: Record<string, string> = {
   a_iniciar: "A Iniciar",
   em_projeto: "Em Projeto",
   em_aprovacao: "Em Aprovação",
+  em_implantacao: "Implantação",
   em_producao: "Em Produção",
   aguardando_instalacao: "Aguardando Instalação",
   em_instalacao: "Em Instalação",
@@ -238,12 +261,18 @@ router.get("/projects", async (req, res) => {
   const ids = rows.map((p) => p.id);
   const participantsMap = await fetchParticipantsByProject(ids);
   const taskCounts = await fetchTaskCountsByProject(ids);
-  return res.json(rows.map((p) => projectRow(
-    p,
-    participantsMap.get(p.id) ?? [],
-    taskCounts.total.get(p.id) ?? 0,
-    taskCounts.done.get(p.id) ?? 0,
-  )));
+  return res.json(
+    await Promise.all(
+      rows.map((p) =>
+        projectRow(
+          p,
+          participantsMap.get(p.id) ?? [],
+          taskCounts.total.get(p.id) ?? 0,
+          taskCounts.done.get(p.id) ?? 0,
+        ),
+      ),
+    ),
+  );
 });
 
 // ── Importação em lote via CSV ─────────────────────────────────────────────
@@ -317,7 +346,7 @@ router.post("/projects", requireExecutorOrGestor, async (req, res) => {
     .values({
       name: body.data.name,
       description: body.data.description ?? null,
-      status: (body.data.status as "a_iniciar" | "em_projeto" | "em_aprovacao" | "em_producao" | "aguardando_instalacao" | "em_instalacao") ?? "a_iniciar",
+      status: (body.data.status as "a_iniciar" | "em_projeto" | "em_aprovacao" | "em_implantacao" | "em_producao" | "aguardando_instalacao" | "em_instalacao") ?? "a_iniciar",
       priority: (body.data.priority as "low" | "medium" | "high") ?? "medium",
       startDate: body.data.startDate ?? null,
       endDate: body.data.endDate ?? null,
@@ -327,6 +356,13 @@ router.post("/projects", requireExecutorOrGestor, async (req, res) => {
       producaoFinalDate: raw.producaoFinalDate as string ?? null,
       medicaoDate: raw.medicaoDate as string ?? null,
       instalacaoStartDate: raw.instalacaoStartDate as string ?? null,
+      prazoDiasUteis: typeof raw.prazoDiasUteis === "number" ? raw.prazoDiasUteis : null,
+      projetoAssinadoDate: raw.projetoAssinadoDate as string ?? null,
+      implantacaoStartDate: raw.implantacaoStartDate as string ?? null,
+      implantacaoEndDate: raw.implantacaoEndDate as string ?? null,
+      implantacaoFinalDate: raw.implantacaoFinalDate as string ?? null,
+      entregaPrevistaDate: raw.entregaPrevistaDate as string ?? null,
+      entregaFinalDate: raw.entregaFinalDate as string ?? null,
       materialType: raw.materialType as "madeira" | "aluminio" ?? null,
     })
     .returning();
@@ -335,7 +371,7 @@ router.post("/projects", requireExecutorOrGestor, async (req, res) => {
   const actorNamePost = actorMemberPost[0]?.name ?? req.appUser!.email.split("@")[0];
   await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName: actorNamePost, actorEmail: req.appUser!.email }, req.log);
 
-  return res.status(201).json(projectRow(project, []));
+  return res.status(201).json(await projectRow(project, []));
 });
 
 router.get("/projects/:id", async (req, res) => {
@@ -351,7 +387,7 @@ router.get("/projects/:id", async (req, res) => {
 
   const participantsMap = await fetchParticipantsByProject([project.id]);
   const taskCounts = await fetchTaskCountsByProject([project.id]);
-  return res.json(projectRow(
+  return res.json(await projectRow(
     project,
     participantsMap.get(project.id) ?? [],
     taskCounts.total.get(project.id) ?? 0,
@@ -386,6 +422,13 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
       producaoEndDate: projectsTable.producaoEndDate,
       producaoFinalDate: projectsTable.producaoFinalDate,
       instalacaoStartDate: projectsTable.instalacaoStartDate,
+      prazoDiasUteis: projectsTable.prazoDiasUteis,
+      projetoAssinadoDate: projectsTable.projetoAssinadoDate,
+      implantacaoStartDate: projectsTable.implantacaoStartDate,
+      implantacaoEndDate: projectsTable.implantacaoEndDate,
+      implantacaoFinalDate: projectsTable.implantacaoFinalDate,
+      entregaPrevistaDate: projectsTable.entregaPrevistaDate,
+      entregaFinalDate: projectsTable.entregaFinalDate,
     })
     .from(projectsTable)
     .where(eq(projectsTable.id, params.data.id));
@@ -406,6 +449,18 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
   if (raw.producaoFinalDate !== undefined) updateData.producaoFinalDate = raw.producaoFinalDate;
   if (raw.medicaoDate !== undefined) updateData.medicaoDate = raw.medicaoDate;
   if (raw.instalacaoStartDate !== undefined) updateData.instalacaoStartDate = raw.instalacaoStartDate;
+  // Prazo contratado: 0 ou vazio limpa o campo — contrato sem prazo em dias
+  // úteis é um estado legítimo (obra por administração, por exemplo).
+  if (raw.prazoDiasUteis !== undefined) {
+    updateData.prazoDiasUteis =
+      typeof raw.prazoDiasUteis === "number" && raw.prazoDiasUteis > 0 ? raw.prazoDiasUteis : null;
+  }
+  if (raw.projetoAssinadoDate !== undefined) updateData.projetoAssinadoDate = raw.projetoAssinadoDate;
+  if (raw.implantacaoStartDate !== undefined) updateData.implantacaoStartDate = raw.implantacaoStartDate;
+  if (raw.implantacaoEndDate !== undefined) updateData.implantacaoEndDate = raw.implantacaoEndDate;
+  if (raw.implantacaoFinalDate !== undefined) updateData.implantacaoFinalDate = raw.implantacaoFinalDate;
+  if (raw.entregaPrevistaDate !== undefined) updateData.entregaPrevistaDate = raw.entregaPrevistaDate;
+  if (raw.entregaFinalDate !== undefined) updateData.entregaFinalDate = raw.entregaFinalDate;
   if (raw.materialType !== undefined) updateData.materialType = raw.materialType as "madeira" | "aluminio";
 
   const [project] = await db
@@ -460,13 +515,16 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
     // Datas sao compromisso: toda insercao/edicao fica no historico (quem/quando/de-para).
     "medicaoDate", "startDate", "endDate", "finalDate",
     "producaoStartDate", "producaoEndDate", "producaoFinalDate", "instalacaoStartDate",
+    "prazoDiasUteis", "projetoAssinadoDate",
+    "implantacaoStartDate", "implantacaoEndDate", "implantacaoFinalDate",
+    "entregaPrevistaDate", "entregaFinalDate",
   ]);
   const projPatchAction = body.data.status !== undefined && body.data.status !== existing.status ? "status_changed" as const : "updated" as const;
   await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: projPatchAction, actorName: actorNamePatch, actorEmail: req.appUser!.email, changes: projPatchChanges.length > 0 ? projPatchChanges : undefined }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([project.id]);
   const taskCounts = await fetchTaskCountsByProject([project.id]);
-  return res.json(projectRow(
+  return res.json(await projectRow(
     project,
     participantsMap.get(project.id) ?? [],
     taskCounts.total.get(project.id) ?? 0,
@@ -519,7 +577,7 @@ router.post("/projects/:id/archive", requireExecutorOrGestor, async (req, res) =
 
   const participantsMap = await fetchParticipantsByProject([params.data.id]);
   const taskCounts = await fetchTaskCountsByProject([params.data.id]);
-  return res.json(projectRow(updated, participantsMap.get(params.data.id) ?? [], taskCounts.total.get(params.data.id) ?? 0, taskCounts.done.get(params.data.id) ?? 0));
+  return res.json(await projectRow(updated, participantsMap.get(params.data.id) ?? [], taskCounts.total.get(params.data.id) ?? 0, taskCounts.done.get(params.data.id) ?? 0));
 });
 
 router.post("/projects/:id/unarchive", requireExecutorOrGestor, async (req, res) => {
@@ -541,7 +599,7 @@ router.post("/projects/:id/unarchive", requireExecutorOrGestor, async (req, res)
 
   const participantsMap = await fetchParticipantsByProject([params.data.id]);
   const taskCounts = await fetchTaskCountsByProject([params.data.id]);
-  return res.json(projectRow(updated, participantsMap.get(params.data.id) ?? [], taskCounts.total.get(params.data.id) ?? 0, taskCounts.done.get(params.data.id) ?? 0));
+  return res.json(await projectRow(updated, participantsMap.get(params.data.id) ?? [], taskCounts.total.get(params.data.id) ?? 0, taskCounts.done.get(params.data.id) ?? 0));
 });
 
 router.post("/projects/:id/approve", requireExecutorOrGestor, async (req, res) => {
@@ -608,7 +666,7 @@ router.post("/projects/:id/approve", requireExecutorOrGestor, async (req, res) =
 
   const participantsMap = await fetchParticipantsByProject([project.id]);
   const taskCounts = await fetchTaskCountsByProject([project.id]);
-  return res.json(projectRow(project, participantsMap.get(project.id) ?? [], taskCounts.total.get(project.id) ?? 0, taskCounts.done.get(project.id) ?? 0));
+  return res.json(await projectRow(project, participantsMap.get(project.id) ?? [], taskCounts.total.get(project.id) ?? 0, taskCounts.done.get(project.id) ?? 0));
 });
 
 router.get("/projects/:id/phase-history", async (req, res) => {

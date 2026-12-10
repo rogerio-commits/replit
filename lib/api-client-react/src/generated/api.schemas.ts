@@ -60,6 +60,7 @@ export const ProjectStatus = {
   a_iniciar: 'a_iniciar',
   em_projeto: 'em_projeto',
   em_aprovacao: 'em_aprovacao',
+  em_implantacao: 'em_implantacao',
   em_producao: 'em_producao',
   aguardando_instalacao: 'aguardando_instalacao',
   em_instalacao: 'em_instalacao',
@@ -122,6 +123,37 @@ export interface Project {
   medicaoDate?: string | null;
   /** @nullable */
   instalacaoStartDate?: string | null;
+  /**
+     * Prazo contratado em dias úteis. A contagem começa quando a implantação é concluída e vai até a entrega em obra.
+     * @nullable
+     */
+  prazoDiasUteis?: number | null;
+  /**
+     * Assinatura do cliente no projeto — pré-requisito da implantação.
+     * @nullable
+     */
+  projetoAssinadoDate?: string | null;
+  /** @nullable */
+  implantacaoStartDate?: string | null;
+  /** @nullable */
+  implantacaoEndDate?: string | null;
+  /**
+     * Marco zero do prazo contratual. Projeto aprovado casado com a medição da obra.
+     * @nullable
+     */
+  implantacaoFinalDate?: string | null;
+  /** @nullable */
+  entregaPrevistaDate?: string | null;
+  /**
+     * Entrega em obra realizada — a linha de chegada do contrato.
+     * @nullable
+     */
+  entregaFinalDate?: string | null;
+  /**
+     * Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). Nulo = a implantação não fechou e o relógio não começou.
+     * @nullable
+     */
+  readonly prazoEntregaDate?: string | null;
   /** @nullable */
   materialType?: ProjectMaterialType;
   /** @nullable */
@@ -162,6 +194,7 @@ export const ProjectInputStatus = {
   a_iniciar: 'a_iniciar',
   em_projeto: 'em_projeto',
   em_aprovacao: 'em_aprovacao',
+  em_implantacao: 'em_implantacao',
   em_producao: 'em_producao',
   aguardando_instalacao: 'aguardando_instalacao',
   em_instalacao: 'em_instalacao',
@@ -198,6 +231,14 @@ export interface ProjectInput {
   producaoFinalDate?: string;
   medicaoDate?: string;
   instalacaoStartDate?: string;
+  /** @minimum 1 */
+  prazoDiasUteis?: number;
+  projetoAssinadoDate?: string;
+  implantacaoStartDate?: string;
+  implantacaoEndDate?: string;
+  implantacaoFinalDate?: string;
+  entregaPrevistaDate?: string;
+  entregaFinalDate?: string;
   materialType?: ProjectInputMaterialType;
 }
 
@@ -208,6 +249,7 @@ export const ProjectUpdateStatus = {
   a_iniciar: 'a_iniciar',
   em_projeto: 'em_projeto',
   em_aprovacao: 'em_aprovacao',
+  em_implantacao: 'em_implantacao',
   em_producao: 'em_producao',
   aguardando_instalacao: 'aguardando_instalacao',
   em_instalacao: 'em_instalacao',
@@ -244,6 +286,14 @@ export interface ProjectUpdate {
   producaoFinalDate?: string;
   medicaoDate?: string;
   instalacaoStartDate?: string;
+  /** @minimum 1 */
+  prazoDiasUteis?: number;
+  projetoAssinadoDate?: string;
+  implantacaoStartDate?: string;
+  implantacaoEndDate?: string;
+  implantacaoFinalDate?: string;
+  entregaPrevistaDate?: string;
+  entregaFinalDate?: string;
   materialType?: ProjectUpdateMaterialType;
 }
 
@@ -1681,6 +1731,7 @@ export const ListProjectsStatus = {
   a_iniciar: 'a_iniciar',
   em_projeto: 'em_projeto',
   em_aprovacao: 'em_aprovacao',
+  em_implantacao: 'em_implantacao',
   em_producao: 'em_producao',
   aguardando_instalacao: 'aguardando_instalacao',
   em_instalacao: 'em_instalacao',

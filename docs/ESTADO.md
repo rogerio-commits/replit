@@ -126,8 +126,56 @@ Conceitos eliminados: plano de ação, item de plano, cobrança, Meu Dia.
 - Checklist de esquadrias (`/checklist`): FORA dos menus desde 2026-08-05 — zero peças cadastradas em produção, ninguém controla peça a peça; o acompanhamento da instalação vive no Calendário (equipe/data), na fase do projeto e nas visitas com RDO. Página e rota preservadas; para reativar, devolver o item aos menus em `layout.tsx`.
 - UpdateNotifier: aba avisa "Nova versão disponível" (5min/focus).
 
+## Prazo contratual em dias úteis — 2026-12-10
+
+O contrato da Ulimax diz **"X dias úteis"**, não uma data. A contagem **começa**
+quando a implantação é concluída e **termina na entrega do produto em obra**.
+**Não existe prazo contratual de instalação** — instalação é agenda operacional,
+nunca "contrato em risco".
+
+| Dado | O que é | Como entra |
+|---|---|---|
+| `prazoDiasUteis` | prazo contratado (ex.: 90) | digitado na criação ou na faixa do Trilho |
+| `implantacaoFinalDate` | **marco zero** da contagem | estampado ao fechar a implantação |
+| `prazoEntregaDate` | data limite de entrega | **derivado no servidor**, nunca gravado |
+| `producaoFinalDate` | produto pronto (já existia) | Trilho |
+| `entregaFinalDate` | **entregue em obra** — linha de chegada | Trilho |
+
+### Por que a conta mora no servidor
+`artifacts/api-server/src/lib/dias-uteis.ts` soma os dias úteis lendo a tabela
+`feriados` (cache de 10 min por instância). O resultado sai pronto em
+`prazoEntregaDate` dentro de `projectRow`. Duas implementações da mesma conta
+seriam dois prazos para o mesmo contrato — por isso o cliente **não** calcula
+nada: só compara e pinta.
+
+`feriados` guarda `inicio`/`fim` na mesma linha: um feriado tem as duas datas
+iguais, o recesso de dezembro é um período. Sem isso, todo projeto que atravessa
+dezembro teria o prazo errado por duas semanas. A conta trata feriado e recesso
+igual — dia em que não se trabalha. **A tabela precisa estar populada**, senão o
+prazo sai só com fins de semana descontados (aproximado, nunca quebrado).
+
+### Separar "produto pronto" de "entregue" é proteção comercial
+Entregar depende de a obra estar pronta para receber. Com as duas datas
+separadas, produto pronto no prazo + entrega depois mostra sozinho que o atraso
+foi da obra, não da fábrica. Por isso `producaoFinalDate` **não** foi reusado
+como data de entrega.
+
+### O que passou a ser julgado pelo prazo contratual
+`prazoQueConta()` em `artifacts/ulimax/src/lib/project-health.ts`: havendo
+contrato, o farol julga por `prazoEntregaDate` e não por `endDate` (que volta a
+ser só planejamento interno do desenho). Depois de `entregaFinalDate` **não há
+mais prazo a vencer** — o compromisso foi cumprido. Atraso contratual pesa o
+dobro no `attentionScore`.
+
+### Correção de origem
+A criação rápida pedia uma data e gravava em **`finalDate`** (campo de
+*realizado*) com o rótulo "Prazo de Entrega". Consequências provadas: o farol lê
+`endDate`, então esses projetos nasciam sem prazo visível; e a Fila exige
+`!finalDate` para cobrar o desenho, então nasciam já fora da cobrança. Agora o
+campo pede **dias úteis contratados**.
+
 ## Migrações já aplicadas no Supabase
-`metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
+`metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
 ### Exclusão de projeto/tarefa depende de ON DELETE CASCADE
 Excluir é um `DELETE` direto na tabela — não há limpeza de filhos no código, de

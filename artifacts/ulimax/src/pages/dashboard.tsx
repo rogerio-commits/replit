@@ -29,7 +29,7 @@ type ActivityItem = GetRecentActivityQueryResult[number];
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const ACTIVE_STATUSES = new Set([
-  "em_projeto", "em_aprovacao", "em_producao", "aguardando_instalacao", "em_instalacao",
+  "em_projeto", "em_aprovacao", "em_implantacao", "em_producao", "aguardando_instalacao", "em_instalacao",
 ]);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
