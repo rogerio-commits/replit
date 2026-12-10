@@ -127,7 +127,28 @@ Conceitos eliminados: plano de ação, item de plano, cobrança, Meu Dia.
 - UpdateNotifier: aba avisa "Nova versão disponível" (5min/focus).
 
 ## Migrações já aplicadas no Supabase
-`metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id`. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
+`metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
+
+### Exclusão de projeto/tarefa depende de ON DELETE CASCADE
+Excluir é um `DELETE` direto na tabela — não há limpeza de filhos no código, de
+propósito: quem garante é o banco. Chave estrangeira apontando para `projects` ou
+`tasks` **sem** `ON DELETE CASCADE` faz o Postgres recusar a exclusão (erro 23503),
+e o sintoma só aparece quando existe o primeiro registro filho — pode ficar meses
+escondido. Foi exatamente o que aconteceu em 2026-12-10, depois da limpeza de dados.
+
+**Toda tabela nova que referenciar `projects` ou `tasks` nasce com `ON DELETE CASCADE`.**
+Para auditar e corrigir de uma vez, veja o par de SQLs no histórico desta data: um
+lista `pg_constraint` com `confdeltype` por tabela, o outro recria as chaves fora do
+padrão. Exceção proposital: `audit_logs` guarda `entity_id` como número solto, sem FK,
+então o registro de "projeto X excluído" sobrevive ao projeto. Arquivos no Storage não
+são apagados pela cascata — ficam órfãos no bucket.
+
+O servidor traduz 23503 em **409** nomeando a tabela que segurou a exclusão
+(`app.ts`), e o cliente mostra essa mensagem via `lib/erros.ts` →
+`mensagemDoErro()`, que lê o corpo do erro nos dois formatos que convivem no código
+(`.data` do `ApiError` gerado e `.response.data` herdado do axios). **Atenção:** a
+maioria dos `onError` do app ainda lê só o formato do axios e por isso descarta a
+mensagem do servidor — migrar os demais para `mensagemDoErro()` está no backlog.
 
 ## Convenções de desenvolvimento
 - Contrato-first: `lib/api-spec/openapi.yaml` → `pnpm --filter @workspace/api-spec run codegen`; nunca editar `generated/`.
@@ -138,6 +159,7 @@ Conceitos eliminados: plano de ação, item de plano, cobrança, Meu Dia.
 - Erros de tipo em cascata: limpar `lib/**/dist` + `*.tsbuildinfo` e rebuildar.
 
 ## Pendências conhecidas (backlog)
+- `onError` do app lendo `err.response.data.error` (formato axios) em vez de `mensagemDoErro()`: enquanto não migrar, toda explicação que o servidor manda é trocada pelo texto genérico "Tente novamente".
 - Campo item 2: fluxo câmera-first (foto na pendência) + áudio no relato.
 - Campo item 5: offline/PWA (maior gap vs Fieldwire). QR code na peça (fase 2 do wizard).
 - Wizard "modo campo" T0→T5 do instalador (desenhado, não implementado).
