@@ -15,6 +15,9 @@ import {
 } from "@workspace/api-client-react";
 import type { Project, Task } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  diasNaFase, esperaDemais, rotuloTempoNaFase, FASES_DE_ESPERA,
+} from "@/lib/fase-parada";
 import { Button } from "@/components/ui/button";
 import {
   MapPin, FileText, CalendarClock, Users, ClipboardList, MessageCircle,
@@ -211,6 +214,12 @@ export default function Fila() {
     const out: Acao[] = [];
 
     const ativos = ((projects ?? []) as Project[]).filter((p) => !p.archived);
+    // Endereço por projeto: a visita sabe o projeto, o endereço mora no projeto.
+    const enderecoPorProjeto = new Map<number, string>();
+    for (const p of ativos) {
+      const e = p.endereco?.trim();
+      if (e) enderecoPorProjeto.set(p.id, e);
+    }
     // O projetista só responde pelos projetos em que ele é participante.
     const meusProjetos = soMeusProjetos && meuMembroId != null
       ? ativos.filter((p) => p.participants?.some((part) => part.memberId === meuMembroId))
@@ -283,14 +292,22 @@ export default function Fila() {
           }
         }
         if (p.status === "em_aprovacao" && p.approvalStatus !== "approved") {
+          // Esperar o arquiteto é o atraso mais comum em esquadria. A ordem
+          // cresce com o tempo parado: 60 dias nunca mais empata com 2 dias.
+          const parado = diasNaFase(p);
+          const demais = esperaDemais(p);
           out.push({
             key: `aprovacao-${p.id}`,
-            bloco: "programar", ordem: 50,
-            icon: Hourglass, iconCls: "text-blue-500",
+            bloco: demais ? "atrasado" : "programar",
+            ordem: parado !== null ? -parado : 50,
+            icon: Hourglass, iconCls: demais ? "text-amber-600" : "text-blue-500",
             verbo: "Cobrar a aprovação",
             onde: p.name,
-            porque: "desenho enviado à arquitetura e ainda sem resposta",
-            badge: "aguardando", tone: "muted",
+            porque: parado !== null
+              ? `na arquitetura ${rotuloTempoNaFase(parado)}, sem resposta`
+              : "desenho enviado à arquitetura e ainda sem resposta",
+            badge: parado !== null && parado > 0 ? `${parado}d parado` : "aguardando",
+            tone: demais ? "amber" : "muted",
             onOpen: () => navigate(`/projects/${p.id}`),
           });
           continue;
@@ -310,6 +327,30 @@ export default function Fila() {
             });
           }
         }
+      }
+
+      // ── Tempo parado em fase de espera ──────────────────────────────────
+      // "A Iniciar" e "Aguardando Instalação" são fases onde ninguém está
+      // trabalhando — só se espera. Tempo aí é sempre dinheiro no chão, e era
+      // invisível: projeto vendido e nunca medido saía do radar por completo
+      // (não tem prazo contratual rodando ainda, então nada o cobrava).
+      // A arquitetura tem a regra própria acima, com a cobrança da aprovação.
+      for (const p of meusProjetos) {
+        if (p.status === "em_aprovacao") continue;
+        if (!esperaDemais(p)) continue;
+        const parado = diasNaFase(p)!;
+        const ehMedicao = p.status === "a_iniciar";
+        out.push({
+          key: `parado-${p.id}`,
+          bloco: "atrasado", ordem: -parado,
+          icon: ehMedicao ? Ruler : Truck,
+          iconCls: "text-amber-600",
+          verbo: ehMedicao ? "Marcar a medição" : "Destravar a instalação",
+          onde: p.name,
+          porque: `${FASES_DE_ESPERA[p.status]} ${rotuloTempoNaFase(parado)}`,
+          badge: `${parado}d parado`, tone: "amber",
+          onOpen: () => navigate(`/projects/${p.id}`),
+        });
       }
 
       // ── Prazo contratual ────────────────────────────────────────────────
@@ -401,7 +442,13 @@ export default function Fila() {
           icon: MapPin, iconCls: "text-violet-500",
           verbo: "Ir à obra",
           onde: v.projectName,
-          porque: [v.objective, v.responsibleName && `com ${v.responsibleName}`].filter(Boolean).join(" · ") || "visita agendada para hoje",
+          // O endereço entra aqui porque é o que falta para sair do lugar:
+          // "Ir à obra" sem dizer para onde não é uma instrução completa.
+          porque: [
+            v.objective,
+            v.responsibleName && `com ${v.responsibleName}`,
+            enderecoPorProjeto.get(v.projectId),
+          ].filter(Boolean).join(" · ") || "visita agendada para hoje",
           badge: "hoje", tone: "amber",
           onOpen: () => navigate(`/projects/${v.projectId}`),
           action: (

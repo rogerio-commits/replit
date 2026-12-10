@@ -23,6 +23,7 @@ export interface ProjectInput {
   producaoFinalDate?: string;
   medicaoDate?: string;
   instalacaoStartDate?: string;
+  endereco?: string;
   /** @minimum 1 */
   prazoDiasUteis?: number;
   projetoAssinadoDate?: string;

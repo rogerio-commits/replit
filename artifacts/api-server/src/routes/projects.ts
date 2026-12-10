@@ -5,6 +5,7 @@ import { requireGestor, requireExecutorOrGestor } from "../middlewares/requireAu
 import { logAudit, diffObjects } from "../lib/audit";
 import { runAutomations } from "../lib/automation-engine";
 import { carregarFeriados, prazoEntrega } from "../lib/dias-uteis";
+import { carregarFaseDesde, faseDesdeDe } from "../lib/fase-desde";
 import { and, eq, inArray, count, isNull, sql } from "drizzle-orm";
 import {
   ListProjectsQueryParams,
@@ -67,6 +68,7 @@ async function projectRow(
   participants: { memberId: number; memberName: string; memberAvatarUrl: string | null }[] = [],
   taskTotal = 0,
   taskDone = 0,
+  faseDesde?: string,
 ) {
   const feriados = await carregarFeriados();
   return {
@@ -81,6 +83,7 @@ async function projectRow(
     producaoStartDate: p.producaoStartDate ?? null,
     producaoEndDate: p.producaoEndDate ?? null,
     producaoFinalDate: p.producaoFinalDate ?? null,
+    endereco: p.endereco ?? null,
     medicaoDate: p.medicaoDate ?? null,
     instalacaoStartDate: p.instalacaoStartDate ?? null,
 
@@ -96,6 +99,11 @@ async function projectRow(
      * Null significa que a implantação não fechou — o relógio não começou.
      */
     prazoEntregaDate: prazoEntrega(p, feriados),
+    /**
+     * Desde quando o projeto está nesta fase. Somente leitura, vem do
+     * histórico de fases. É o "card aging": o cliente deriva os dias daqui.
+     */
+    faseDesdeDate: faseDesde ?? p.createdAt.toISOString(),
 
     materialType: p.materialType ?? null,
     approvalStatus: p.approvalStatus ?? null,
@@ -311,6 +319,10 @@ router.get("/projects", async (req, res) => {
   const ids = rows.map((p) => p.id);
   const participantsMap = await fetchParticipantsByProject(ids);
   const taskCounts = await fetchTaskCountsByProject(ids);
+  // Uma consulta só para todos: "dias na fase" não pode custar uma ida ao
+  // banco por projeto na listagem.
+  const faseDesdeMap = await carregarFaseDesde(rows);
+
   return res.json(
     await Promise.all(
       rows.map((p) =>
@@ -319,6 +331,7 @@ router.get("/projects", async (req, res) => {
           participantsMap.get(p.id) ?? [],
           taskCounts.total.get(p.id) ?? 0,
           taskCounts.done.get(p.id) ?? 0,
+          faseDesdeMap.get(p.id),
         ),
       ),
     ),
@@ -404,6 +417,7 @@ router.post("/projects", requireExecutorOrGestor, async (req, res) => {
       producaoStartDate: raw.producaoStartDate as string ?? null,
       producaoEndDate: raw.producaoEndDate as string ?? null,
       producaoFinalDate: raw.producaoFinalDate as string ?? null,
+      endereco: raw.endereco as string ?? null,
       medicaoDate: raw.medicaoDate as string ?? null,
       instalacaoStartDate: raw.instalacaoStartDate as string ?? null,
       prazoDiasUteis: typeof raw.prazoDiasUteis === "number" ? raw.prazoDiasUteis : null,
@@ -442,6 +456,7 @@ router.get("/projects/:id", async (req, res) => {
     participantsMap.get(project.id) ?? [],
     taskCounts.total.get(project.id) ?? 0,
     taskCounts.done.get(project.id) ?? 0,
+    await faseDesdeDe(project),
   ));
 });
 
@@ -497,6 +512,7 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
   if (raw.producaoStartDate !== undefined) updateData.producaoStartDate = raw.producaoStartDate;
   if (raw.producaoEndDate !== undefined) updateData.producaoEndDate = raw.producaoEndDate;
   if (raw.producaoFinalDate !== undefined) updateData.producaoFinalDate = raw.producaoFinalDate;
+  if (raw.endereco !== undefined) updateData.endereco = raw.endereco;
   if (raw.medicaoDate !== undefined) updateData.medicaoDate = raw.medicaoDate;
   if (raw.instalacaoStartDate !== undefined) updateData.instalacaoStartDate = raw.instalacaoStartDate;
   // Prazo contratado: 0 ou vazio limpa o campo — contrato sem prazo em dias
@@ -610,6 +626,7 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
     participantsMap.get(project.id) ?? [],
     taskCounts.total.get(project.id) ?? 0,
     taskCounts.done.get(project.id) ?? 0,
+    await faseDesdeDe(project),
   ));
 });
 
@@ -658,7 +675,7 @@ router.post("/projects/:id/archive", requireExecutorOrGestor, async (req, res) =
 
   const participantsMap = await fetchParticipantsByProject([params.data.id]);
   const taskCounts = await fetchTaskCountsByProject([params.data.id]);
-  return res.json(await projectRow(updated, participantsMap.get(params.data.id) ?? [], taskCounts.total.get(params.data.id) ?? 0, taskCounts.done.get(params.data.id) ?? 0));
+  return res.json(await projectRow(updated, participantsMap.get(params.data.id) ?? [], taskCounts.total.get(params.data.id) ?? 0, taskCounts.done.get(params.data.id) ?? 0, await faseDesdeDe(updated)));
 });
 
 router.post("/projects/:id/unarchive", requireExecutorOrGestor, async (req, res) => {
@@ -680,7 +697,7 @@ router.post("/projects/:id/unarchive", requireExecutorOrGestor, async (req, res)
 
   const participantsMap = await fetchParticipantsByProject([params.data.id]);
   const taskCounts = await fetchTaskCountsByProject([params.data.id]);
-  return res.json(await projectRow(updated, participantsMap.get(params.data.id) ?? [], taskCounts.total.get(params.data.id) ?? 0, taskCounts.done.get(params.data.id) ?? 0));
+  return res.json(await projectRow(updated, participantsMap.get(params.data.id) ?? [], taskCounts.total.get(params.data.id) ?? 0, taskCounts.done.get(params.data.id) ?? 0, await faseDesdeDe(updated)));
 });
 
 router.post("/projects/:id/approve", requireExecutorOrGestor, async (req, res) => {
@@ -747,7 +764,7 @@ router.post("/projects/:id/approve", requireExecutorOrGestor, async (req, res) =
 
   const participantsMap = await fetchParticipantsByProject([project.id]);
   const taskCounts = await fetchTaskCountsByProject([project.id]);
-  return res.json(await projectRow(project, participantsMap.get(project.id) ?? [], taskCounts.total.get(project.id) ?? 0, taskCounts.done.get(project.id) ?? 0));
+  return res.json(await projectRow(project, participantsMap.get(project.id) ?? [], taskCounts.total.get(project.id) ?? 0, taskCounts.done.get(project.id) ?? 0, await faseDesdeDe(project)));
 });
 
 router.get("/projects/:id/phase-history", async (req, res) => {

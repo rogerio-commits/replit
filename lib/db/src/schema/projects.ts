@@ -21,6 +21,13 @@ export const projectsTable = pgTable("projects", {
   producaoStartDate: text("producao_start_date"),
   producaoEndDate: text("producao_end_date"),
   producaoFinalDate: text("producao_final_date"),
+  /**
+   * Endereço da obra. O trabalho acontece em obra, e até aqui o sistema
+   * mandava o gestor de obras "ir à obra" sem poder dizer para onde — o
+   * endereço vivia na cabeça de alguém ou no WhatsApp.
+   */
+  endereco: text("endereco"),
+
   medicaoDate: text("medicao_date"),
   instalacaoStartDate: text("instalacao_start_date"),
 

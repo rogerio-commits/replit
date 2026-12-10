@@ -19,6 +19,10 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Dica } from "@/components/dica";
 import {
+  diasNaFase, rotuloTempoNaFase, tomTempoNaFase, esperaDemais, ehFaseDeEspera,
+  FASES_DE_ESPERA,
+} from "@/lib/fase-parada";
+import {
   Check, ChevronDown, ChevronRight, Ruler, PencilRuler, BadgeCheck,
   Factory, Truck, Wrench, ArrowRight, GripVertical, History, FileSignature,
   PackageCheck,
@@ -447,6 +451,7 @@ export function PhaseRail({
   const totalPecas = (checklist ?? []).length;
 
   const [historyOpen, setHistoryOpen] = useState(false);
+  const diasParado = diasNaFase(project);
 
   return (
     <div className="bg-card rounded-xl border border-border overflow-hidden">
@@ -503,6 +508,21 @@ export function PhaseRail({
                 <Icon className={cn("h-4 w-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
                 <span className={cn("text-sm font-semibold", isActive && "text-primary")}>{phase.label}</span>
                 {isActive && <span className="text-[10px] font-bold uppercase tracking-wide text-primary bg-primary/10 rounded px-1.5 py-0.5">fase atual</span>}
+                {/* Há quanto tempo não anda. Só na fase atual: nas passadas o
+                    número seria a duração, que é outra conversa. */}
+                {isActive && diasParado !== null && (
+                  <span
+                    className={cn("text-xs font-medium", tomTempoNaFase(project.status, diasParado))}
+                    title={
+                      ehFaseDeEspera(project.status)
+                        ? `${FASES_DE_ESPERA[project.status]} desde ${fmtBr(project.faseDesdeDate!.split("T")[0])}`
+                        : `nesta fase desde ${fmtBr(project.faseDesdeDate!.split("T")[0])}`
+                    }
+                  >
+                    {rotuloTempoNaFase(diasParado)}
+                    {esperaDemais(project) && " parado"}
+                  </span>
+                )}
                 <span className="ml-auto" />
                 {isOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
               </button>

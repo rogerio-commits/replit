@@ -39,10 +39,13 @@ import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { computeHealthMap, FAROL_META, daysFromToday, type FarolLevel } from "@/lib/project-health";
+import {
+  diasNaFase, rotuloTempoNaFase, tomTempoNaFase, ehFaseDeEspera, FASES_DE_ESPERA,
+} from "@/lib/fase-parada";
 import { overdueObraDates } from "@/lib/obra-dates";
 import {
   CalendarDays, GripVertical, Plus, User, AlertCircle,
-  Loader2, CheckSquare, Briefcase, GanttChartSquare, Columns3,
+  Loader2, CheckSquare, Briefcase, GanttChartSquare, Columns3, Clock,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -341,6 +344,7 @@ function ProjectCard({
     .map((pt) => pt.memberName)
     .filter(Boolean)
     .join(", ");
+  const diasParado = diasNaFase(project);
   return (
     <div data-testid={`kanban-card-project-${project.id}`} className={cn(
       "bg-card border rounded-lg p-3 space-y-2 shadow-sm select-none cursor-pointer",
@@ -411,8 +415,23 @@ function ProjectCard({
         </div>
       )}
 
-      {/* rodapé: material e quem está na obra */}
+      {/* rodapé: material, tempo parado e quem está na obra */}
       <div className="flex items-center gap-2 pt-0.5">
+        {/* Card aging: em fase de espera o número esquenta; em fase de
+            trabalho é só informação. */}
+        {diasParado !== null && (
+          <span
+            className={cn("inline-flex items-center gap-1 text-[10px] font-medium", tomTempoNaFase(project.status, diasParado))}
+            title={
+              ehFaseDeEspera(project.status)
+                ? `${FASES_DE_ESPERA[project.status]} ${rotuloTempoNaFase(diasParado)}`
+                : `nesta fase ${rotuloTempoNaFase(diasParado)}`
+            }
+          >
+            <Clock className="h-3 w-3" />
+            {diasParado === 0 ? "hoje" : `${diasParado}d`}
+          </span>
+        )}
         {project.materialType && (
           <span
             className="inline-flex items-center gap-1 text-[10px] text-muted-foreground"

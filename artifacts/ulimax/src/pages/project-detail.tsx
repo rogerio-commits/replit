@@ -272,6 +272,98 @@ function MaterialDaFicha({
   );
 }
 
+/**
+ * Endereço da obra, na ficha.
+ *
+ * O trabalho acontece em obra, e até aqui a Fila dizia "Ir à obra" sem poder
+ * dizer para onde — o endereço vivia na cabeça de alguém ou no WhatsApp.
+ *
+ * O link do mapa é um link comum: só abre quando alguém clica, e aí o aplicativo
+ * de mapas do próprio aparelho resolve. Nada é enviado para fora sozinho.
+ */
+function EnderecoDaObra({
+  endereco, canEdit, salvando, onSalvar,
+}: {
+  endereco?: string | null;
+  canEdit: boolean;
+  salvando: boolean;
+  onSalvar: (v: string | null) => void;
+}) {
+  const atual = endereco?.trim() ?? "";
+  const [editando, setEditando] = useState(false);
+  const [rascunho, setRascunho] = useState("");
+
+  function abrir() {
+    setRascunho(atual);
+    setEditando(true);
+  }
+  function salvar() {
+    const v = rascunho.trim();
+    if (v !== atual) onSalvar(v === "" ? null : v);
+    setEditando(false);
+  }
+
+  if (editando) {
+    return (
+      <div className="mt-2 flex items-center gap-2 max-w-3xl">
+        <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
+        <Input
+          autoFocus
+          value={rascunho}
+          disabled={salvando}
+          placeholder="Rua, número, bairro, cidade"
+          onChange={(e) => setRascunho(e.target.value)}
+          onBlur={salvar}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") salvar();
+            if (e.key === "Escape") setEditando(false);
+          }}
+          className="h-8 text-sm"
+        />
+      </div>
+    );
+  }
+
+  if (!atual) {
+    if (!canEdit) return null;
+    return (
+      <button
+        type="button"
+        onClick={abrir}
+        className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline decoration-dotted"
+      >
+        <MapPin className="h-4 w-4" /> informar o endereço da obra
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-2 flex items-start gap-1.5 text-sm">
+      <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+      <span className="text-foreground">{atual}</span>
+      <a
+        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(atual)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary hover:underline whitespace-nowrap"
+        title="Abrir no mapa"
+      >
+        abrir no mapa
+      </a>
+      {canEdit && (
+        <button
+          type="button"
+          onClick={abrir}
+          className="text-muted-foreground hover:text-foreground whitespace-nowrap"
+          title="Alterar o endereço"
+        >
+          editar
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ProjectDetail() {
   const { id } = useParams();
   const projectId = parseInt(id || "0", 10);
@@ -763,6 +855,24 @@ export default function ProjectDetail() {
               )}
             </div>
             <p className="text-muted-foreground mt-2 max-w-3xl">{project.description || "Sem descrição."}</p>
+            <EnderecoDaObra
+              endereco={project.endereco}
+              canEdit={canEdit}
+              salvando={updateProject.isPending}
+              onSalvar={(v) =>
+                updateProject.mutate(
+                  { id: projectId, data: { endereco: v ?? "" } },
+                  {
+                    onSuccess: () => {
+                      toast({ title: v ? "Endereço salvo ✓" : "Endereço removido" });
+                      queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
+                      queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+                    },
+                    onError: () => toast({ title: "Não foi possível salvar o endereço", variant: "destructive" }),
+                  },
+                )
+              }
+            />
           </div>
 
           <div className="flex items-center gap-2">

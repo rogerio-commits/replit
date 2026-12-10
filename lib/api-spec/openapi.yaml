@@ -2866,6 +2866,13 @@ components:
         entregaFinalDate:
           type: ["string", "null"]
           description: Entrega em obra realizada — a linha de chegada do contrato.
+        endereco:
+          type: ["string", "null"]
+          description: Endereço da obra.
+        faseDesdeDate:
+          type: ["string", "null"]
+          readOnly: true
+          description: Desde quando o projeto está na fase atual (última transição registrada, ou a criação). Derivado do histórico de fases.
         prazoEntregaDate:
           type: ["string", "null"]
           readOnly: true
@@ -2936,6 +2943,8 @@ components:
           type: string
         instalacaoStartDate:
           type: string
+        endereco:
+          type: string
         prazoDiasUteis:
           type: integer
           minimum: 1
@@ -2984,6 +2993,8 @@ components:
         medicaoDate:
           type: string
         instalacaoStartDate:
+          type: string
+        endereco:
           type: string
         prazoDiasUteis:
           type: integer

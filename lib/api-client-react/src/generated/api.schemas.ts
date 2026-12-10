@@ -150,6 +150,16 @@ export interface Project {
      */
   entregaFinalDate?: string | null;
   /**
+     * Endereço da obra.
+     * @nullable
+     */
+  endereco?: string | null;
+  /**
+     * Desde quando o projeto está na fase atual (última transição registrada, ou a criação). Derivado do histórico de fases.
+     * @nullable
+     */
+  readonly faseDesdeDate?: string | null;
+  /**
      * Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). Nulo = a implantação não fechou e o relógio não começou.
      * @nullable
      */
@@ -231,6 +241,7 @@ export interface ProjectInput {
   producaoFinalDate?: string;
   medicaoDate?: string;
   instalacaoStartDate?: string;
+  endereco?: string;
   /** @minimum 1 */
   prazoDiasUteis?: number;
   projetoAssinadoDate?: string;
@@ -286,6 +297,7 @@ export interface ProjectUpdate {
   producaoFinalDate?: string;
   medicaoDate?: string;
   instalacaoStartDate?: string;
+  endereco?: string;
   /** @minimum 1 */
   prazoDiasUteis?: number;
   projetoAssinadoDate?: string;

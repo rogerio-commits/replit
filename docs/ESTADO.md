@@ -207,8 +207,56 @@ global) justamente para ser testável; `dias-uteis.ts` fica só com o calendári
 ano, ano bissexto, recesso como período e os 90 úteis típicos. Um erro de um dia
 aqui vira prazo errado prometido a cliente.
 
+## Tempo parado na fase (card aging) e endereço da obra — 2026-12-10
+
+Duas ideias trazidas do Trello depois de auditar o que já existia aqui. O
+resultado da auditoria: **o Trello tem menos que este sistema** item por item
+(etiquetas, dependências, campos personalizados, marcos, horas, comentários,
+subtarefas, modelos, automações, Kanban, calendário, Gantt — tudo já ligado).
+Só estas duas faltavam.
+
+### Tempo parado na fase
+`project_phase_history` existia desde o começo e só respondia *quando* cada
+troca aconteceu. O número que importa é o outro: **há quanto tempo não anda**.
+
+`faseDesdeDate` sai derivado no `projectRow` (última transição registrada, ou a
+criação se nunca mudou de fase — que é o caso do projeto vendido e nunca
+medido). `artifacts/api-server/src/lib/fase-desde.ts`, uma consulta só para a
+listagem inteira; `faseDesdeDe()` para as rotas de detalhe.
+
+**A regra que evita alarme falso** (`artifacts/ulimax/src/lib/fase-parada.ts`):
+só três fases contam como **espera**, onde ninguém está trabalhando e tempo é
+sempre dinheiro no chão — `a_iniciar` (medição), `em_aprovacao` (arquitetura),
+`aguardando_instalacao`. Nas fases de trabalho (Projeto, Implantação, Produção,
+Instalação) o número aparece como informação, sem cor: produção legitimamente
+leva 60 dias, e quem julga ali é o prazo, não o relógio.
+
+`DIAS_PARA_INCOMODAR = 15` é escolha arbitrária e está marcada como tal no
+código. Ela só decide quando o aviso **acende**; a ordenação por tempo parado é
+contínua, então 60 dias sempre vem antes de 20 com ou sem esse número.
+
+Defeito que isso corrige: a linha "Cobrar a aprovação" na Fila tinha `ordem: 50`
+fixa — **projeto travado 60 dias na arquitetura empatava com um de 2 dias**. E o
+farol dava verde para projeto parado sem tarefa atrasada; verde é exatamente a
+cor que faz não olhar.
+
+`lib/datas.ts` nasceu aqui: o farol passou a depender do envelhecimento, e o
+envelhecimento usava `daysFromToday` do farol — ciclo de importação.
+`parseLocalDate`/`daysFromToday` desceram para a camada de baixo e
+`project-health` as reexporta, para não mexer em quem já importava de lá.
+
+### Endereço da obra
+Não existia campo de endereço em nenhuma tabela. A Fila dizia ao gestor de obras
+**"Ir à obra"** sem poder dizer para onde. `projects.endereco` (texto livre,
+sem CEP nem geocodificação), editável inline na ficha, com link para o mapa —
+link comum, que só abre quando alguém clica. Aparece também na linha de visita
+da Fila e no relatório impresso, que vai para a obra.
+
+Mapa com pinos foi descartado de propósito: bonito em demonstração e sem valor
+para o volume de obras simultâneas da empresa.
+
 ## Migrações já aplicadas no Supabase
-`metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
+`metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
 ### Exclusão de projeto/tarefa depende de ON DELETE CASCADE
 Excluir é um `DELETE` direto na tabela — não há limpeza de filhos no código, de

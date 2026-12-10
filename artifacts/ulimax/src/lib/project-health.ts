@@ -2,6 +2,9 @@
 // datas do projeto. Regras simples e explicáveis — cada cor vem com o motivo
 // em linguagem corrente, para o gestor bater o olho e saber onde agir.
 
+import { daysFromToday } from "./datas";
+import { diasNaFase, esperaDemais, DIAS_PARA_INCOMODAR, FASES_DE_ESPERA } from "./fase-parada";
+
 export type FarolLevel = "red" | "yellow" | "green";
 
 export interface HealthTask {
@@ -19,6 +22,8 @@ export interface HealthProject {
   prazoEntregaDate?: string | null;
   /** Entrega em obra realizada — quando existe, o relógio do contrato parou. */
   entregaFinalDate?: string | null;
+  /** Desde quando está nesta fase, do histórico de fases (card aging). */
+  faseDesdeDate?: string | null;
   taskTotal?: number;
   taskDone?: number;
 }
@@ -51,17 +56,10 @@ export const FAROL_META: Record<FarolLevel, { label: string; dot: string; chip: 
   green:  { label: "Em dia",  dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/40", emoji: "🟢" },
 };
 
-/** Interpreta uma string de data (YYYY-MM-DD ou ISO) como data local à meia-noite */
-export function parseLocalDate(s: string): Date {
-  return new Date(s.split("T")[0] + "T00:00:00");
-}
-
-/** Dias entre a data e hoje (positivo = futuro), ambos à meia-noite local */
-export function daysFromToday(s: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((parseLocalDate(s).getTime() - today.getTime()) / 86_400_000);
-}
+// Reexportadas de `lib/datas` para não quebrar quem já importa daqui.
+// A implementação mora lá porque `fase-parada` também precisa delas e o farol
+// agora depende de `fase-parada` — sem isso, importação circular.
+export { parseLocalDate, daysFromToday } from "./datas";
 
 const STALE_DAYS = 7;
 const DUE_SOON_DAYS = 3;
@@ -126,6 +124,16 @@ export function computeProjectHealth(project: HealthProject, projectTasks: Healt
       reasons.push(`fim do projeto em ${endDays}d com ${pct}% concluído`);
     }
   }
+  // Parado demais numa fase de ESPERA. Sem isto, um projeto travado 60 dias
+  // na arquitetura, sem tarefa atrasada, ficava verde — e verde é exatamente
+  // a cor que faz você não olhar.
+  if (level !== "red" && esperaDemais(project)) {
+    const d = diasNaFase(project)!;
+    if (level === "green") level = "yellow";
+    if (d >= DIAS_PARA_INCOMODAR * 2) level = "red";
+    reasons.push(`${d} dias ${FASES_DE_ESPERA[project.status]}`);
+  }
+
   if (level === "green") reasons.push("sem pendências críticas");
 
   return { level, reasons, overdue, dueSoon, stale };
@@ -148,6 +156,9 @@ export function attentionScore(
   const peso = project.prazoEntregaDate && !project.entregaFinalDate ? 10 : 5;
   if (endDays !== null && endDays < 0) extra += Math.min(300, -endDays * peso);
   extra += health.dueSoon * 10;
+  // Tempo parado em fase de espera empurra para cima, continuamente: 60 dias
+  // sempre vem antes de 20, independente do limiar que acende o aviso.
+  if (esperaDemais(project)) extra += Math.min(200, (diasNaFase(project) ?? 0) * 3);
   extra += health.stale * 8;
   if (project.priority === "high") extra += 40;
   // A parte variável fica sempre menor que o degrau entre níveis (500):

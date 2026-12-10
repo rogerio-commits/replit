@@ -122,6 +122,9 @@ export default function RelatorioProjeto() {
           </span>
           {/* Material: o relatório vai impresso para a obra, onde saber se é
               madeira ou alumínio define quem recebe e quem instala. */}
+          {project.endereco?.trim() && (
+            <span className="text-sm text-muted-foreground">{project.endereco.trim()}</span>
+          )}
           {ehMaterial(project.materialType) && (
             <span className={cn("text-sm font-medium border rounded-full px-3 py-1", MATERIAL_META[project.materialType].chip)}>
               {MATERIAL_META[project.materialType].label}
