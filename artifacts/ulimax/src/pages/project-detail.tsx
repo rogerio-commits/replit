@@ -112,6 +112,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { VisitRdoActions } from "@/components/visit-rdo-actions";
 import { PROJECT_STATUSES } from "@/lib/project-status";
+import { MATERIAIS, MATERIAL_META, ehMaterial, type MaterialId } from "@/lib/material";
 import { useAppUser, useIsGestor } from "@/hooks/useAppUser";
 import { cn } from "@/lib/utils";
 import { mensagemDoErro } from "@/lib/erros";
@@ -207,6 +208,68 @@ function getPriorityColor(priority: string) {
     case "low": return "text-emerald-500";
     default: return "text-slate-500";
   }
+}
+
+/**
+ * Material na ficha: madeira ou alumínio.
+ *
+ * Fica ao lado do nome porque muda quem produz, o prazo e quem instala — é
+ * identidade do projeto, não detalhe de cadastro. Salva na hora, sem passar
+ * pelo dialog "Editar Projeto", que exige preencher o resto.
+ *
+ * Quando está em branco o chip NÃO fica discreto: material não informado é um
+ * projeto que não aparece no recorte Madeira/Alumínio do Dashboard, e some
+ * silenciosamente dos números por unidade.
+ */
+function MaterialDaFicha({
+  material, canEdit, salvando, onSalvar,
+}: {
+  material?: string | null;
+  canEdit: boolean;
+  salvando: boolean;
+  onSalvar: (m: MaterialId) => void;
+}) {
+  const atual = ehMaterial(material) ? material : null;
+
+  if (!canEdit) {
+    return atual ? (
+      <Badge variant="outline" className={MATERIAL_META[atual].chip}>
+        {MATERIAL_META[atual].label}
+      </Badge>
+    ) : (
+      <Badge variant="outline" className="border-dashed text-muted-foreground">
+        Material não informado
+      </Badge>
+    );
+  }
+
+  return (
+    <Select
+      value={atual ?? ""}
+      disabled={salvando}
+      onValueChange={(v) => { if (ehMaterial(v) && v !== atual) onSalvar(v); }}
+    >
+      <SelectTrigger
+        className={cn(
+          "h-7 w-auto gap-1.5 rounded-full border px-2.5 py-0 text-xs font-semibold",
+          atual ? MATERIAL_META[atual].chip : "border-dashed text-muted-foreground",
+        )}
+        title={atual ? "Trocar o material do projeto" : "Informe se o projeto é de madeira ou alumínio"}
+      >
+        <SelectValue placeholder="Informar material" />
+      </SelectTrigger>
+      <SelectContent>
+        {MATERIAIS.map((m) => (
+          <SelectItem key={m} value={m}>
+            <span className="flex items-center gap-2">
+              <span className={cn("h-2 w-2 rounded-full", MATERIAL_META[m].dot)} />
+              {MATERIAL_META[m].label}
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 export default function ProjectDetail() {
@@ -670,6 +733,24 @@ export default function ProjectDetail() {
               <Badge variant="outline" className={getStatusColor(project.status)}>
                 {STATUS_LABELS[project.status] ?? project.status}
               </Badge>
+              <MaterialDaFicha
+                material={project.materialType}
+                canEdit={canEdit}
+                salvando={updateProject.isPending}
+                onSalvar={(m) =>
+                  updateProject.mutate(
+                    { id: projectId, data: { materialType: m } },
+                    {
+                      onSuccess: () => {
+                        toast({ title: `Material: ${MATERIAL_META[m].label} ✓` });
+                        queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
+                        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+                      },
+                      onError: () => toast({ title: "Não foi possível salvar o material", variant: "destructive" }),
+                    },
+                  )
+                }
+              />
               {isExecutor && !isGestor && (
                 <Badge variant="outline" className={cn(
                   "text-xs",

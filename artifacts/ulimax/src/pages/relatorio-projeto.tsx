@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Printer, CheckCircle2, Circle, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MATERIAL_META, ehMaterial } from "@/lib/material";
 import { computeProjectHealth, daysFromToday, parseLocalDate, FAROL_META } from "@/lib/project-health";
 
 // ── Relatório de status em 1 clique ──────────────────────────────────────────
@@ -119,6 +120,13 @@ export default function RelatorioProjeto() {
           <span className="text-sm font-medium bg-muted text-foreground rounded-full px-3 py-1">
             {STATUS_LABELS[project.status] ?? project.status}
           </span>
+          {/* Material: o relatório vai impresso para a obra, onde saber se é
+              madeira ou alumínio define quem recebe e quem instala. */}
+          {ehMaterial(project.materialType) && (
+            <span className={cn("text-sm font-medium border rounded-full px-3 py-1", MATERIAL_META[project.materialType].chip)}>
+              {MATERIAL_META[project.materialType].label}
+            </span>
+          )}
           {health && <span className="text-xs text-muted-foreground">{health.reasons.join(" · ")}</span>}
         </div>
 

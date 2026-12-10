@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { useListProjects, useListTasks } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { MATERIAL_META, type MaterialId } from "@/lib/material";
 
 // Madeira e Alumínio são unidades diferentes da empresa. Este comparativo mede
 // o esforço de cada uma lado a lado — projetos ativos, tarefas em aberto,
@@ -12,7 +13,8 @@ const ACTIVE_STATUSES = new Set([
   "em_projeto", "em_aprovacao", "em_implantacao", "em_producao", "aguardando_instalacao", "em_instalacao",
 ]);
 
-type Unit = "madeira" | "aluminio";
+// A definição (rótulo e cor) é compartilhada com a ficha do projeto.
+type Unit = MaterialId;
 
 interface UnitStats {
   projetos: number;
@@ -28,10 +30,7 @@ function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
 
-const META: Record<Unit, { label: string; dot: string; bar: string; text: string }> = {
-  madeira:  { label: "Madeira",  dot: "bg-amber-500", bar: "bg-amber-500", text: "text-amber-700 dark:text-amber-400" },
-  aluminio: { label: "Alumínio", dot: "bg-blue-500",  bar: "bg-blue-500",  text: "text-blue-700 dark:text-blue-400" },
-};
+const META = MATERIAL_META;
 
 const ROWS: { key: keyof UnitStats; label: string; danger?: boolean; href: (u: Unit) => string }[] = [
   { key: "ativos",     label: "Projetos ativos",  href: () => "/kanban" },

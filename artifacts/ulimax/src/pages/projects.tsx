@@ -72,6 +72,7 @@ import { useCanEdit } from "@/hooks/useAppUser";
 import { cn } from "@/lib/utils";
 import { Dica } from "@/components/dica";
 import { computeHealthMap, FAROL_META, type FarolLevel } from "@/lib/project-health";
+import { MATERIAL_META, ehMaterial } from "@/lib/material";
 import { FarolLegend } from "@/components/farol-legend";
 import { ProjectsBoard } from "./kanban";
 
@@ -1240,9 +1241,9 @@ export default function Projects() {
                       </td>
                       <td className="px-3 py-2.5">
                         <Link href={`/projects/${project.id}`} className="block">
-                          {project.materialType ? (
-                            <Badge variant="secondary" className="text-[10px]">
-                              {project.materialType === "madeira" ? "Madeira" : "Alumínio"}
+                          {ehMaterial(project.materialType) ? (
+                            <Badge variant="outline" className={cn("text-[10px]", MATERIAL_META[project.materialType].chip)}>
+                              {MATERIAL_META[project.materialType].label}
                             </Badge>
                           ) : (
                             <span className="text-muted-foreground/40 text-xs">—</span>
