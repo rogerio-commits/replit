@@ -96,7 +96,26 @@ async function main() {
           // Tudo sob /api vai para o Express. A função recebe a URL original,
           // então as rotas internas continuam funcionando normalmente.
           { src: "/api/(.*)", dest: "/api/index" },
+          // Os arquivos em /assets têm o hash do conteúdo no nome: mudou o
+          // conteúdo, muda o nome. Então podem ser guardados para sempre.
+          //
+          // Sem isto a Vercel serve tudo como `max-age=0, must-revalidate`, e
+          // o navegador vai à rede conferir CADA pedaço do app a cada abertura
+          // de página — inclusive o código da página que está sendo aberta.
+          // Em conexão boa isso só gasta tempo; em 4G de obra, a conferência
+          // falha, o import() da página quebra e a tela fica sem carregar até
+          // o usuário recarregar na mão.
+          //
+          // `continue: true` aplica o cabeçalho e segue para o filesystem.
+          {
+            src: "/assets/(.*)",
+            headers: { "cache-control": "public, max-age=31536000, immutable" },
+            continue: true,
+          },
           // Arquivos estáticos existentes são servidos diretamente.
+          // O index.html fica de fora da regra acima de propósito: ele não tem
+          // hash no nome e precisa ser revalidado sempre, senão o navegador
+          // continua pedindo os pedaços de uma versão que não existe mais.
           { handle: "filesystem" },
           // Qualquer outra rota é da SPA: devolve o index.html e o Wouter
           // resolve no navegador.

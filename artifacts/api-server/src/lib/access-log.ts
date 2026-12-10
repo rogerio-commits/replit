@@ -19,6 +19,13 @@ import { sql } from "drizzle-orm";
 const JANELA_MS = 5 * 60 * 1000;
 const ultimoToque = new Map<string, number>();
 
+/**
+ * Desliga o registro nesta instância quando a tabela não existe (a migração
+ * 0022 não rodou). Sem isso, toda chamada da API pagaria uma consulta que já
+ * se sabe que vai falhar — latência somada em cima de cada tela que abre.
+ */
+let desligado = false;
+
 /** Impede que a instância acumule sessões antigas indefinidamente. */
 function limparCache(agora: number) {
   if (ultimoToque.size < 500) return;
@@ -34,7 +41,7 @@ export async function registrarAcesso(params: {
   userAgent?: string;
 }): Promise<void> {
   const { userId, email, sessionId, userAgent } = params;
-  if (!sessionId) return;
+  if (!sessionId || desligado) return;
 
   const agora = Date.now();
   const anterior = ultimoToque.get(sessionId);
@@ -59,10 +66,14 @@ export async function registrarAcesso(params: {
         set: { lastSeenAt: sql`now()` },
         setWhere: sql`${accessLogTable.lastSeenAt} < now() - interval '5 minutes'`,
       });
-  } catch {
-    // Banco indisponível, tabela ainda não criada, corrida entre instâncias:
-    // nada disso justifica negar acesso a quem está autenticado. Soltamos a
-    // marca do cache para a próxima requisição tentar de novo.
-    ultimoToque.delete(sessionId);
+  } catch (err: unknown) {
+    // Banco indisponível, corrida entre instâncias, tabela ausente: nada disso
+    // justifica negar acesso a quem está autenticado.
+    //
+    // A marca do cache FICA de propósito. Tirá-la faria a próxima requisição
+    // tentar de novo, e num erro que se repete isso vira uma consulta perdida
+    // em cada chamada da API — o sistema inteiro fica lento. Perder um toque
+    // do log custa menos do que atrasar todas as telas.
+    if ((err as { code?: string })?.code === "42P01") desligado = true;
   }
 }

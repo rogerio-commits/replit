@@ -1,4 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  Component,
+  useEffect,
+  useRef,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
@@ -8,6 +16,7 @@ import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wo
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 
 import { Layout } from "@/components/layout";
@@ -19,29 +28,70 @@ import { canAccessRoute, homeForRole } from "@/lib/access";
 import Landing from "@/pages/landing";
 import NotFound from "@/pages/not-found";
 
+/**
+ * Baixar o código de uma página pode falhar: rede instável na obra, ou um
+ * deploy que acabou de trocar os nomes dos arquivos enquanto a aba estava
+ * aberta. Sem tratamento, o React derruba a árvore inteira e sobra tela branca
+ * — e a saída do usuário vira recarregar na mão.
+ *
+ * Aqui a recarga é automática. O limite de 10 segundos existe para o caso de a
+ * falha ser permanente: em vez de entrar em laço de recarga, deixa o erro subir
+ * para o ErroDePagina, que mostra o que houve e oferece o botão.
+ */
+const CHAVE_RECARGA = "ulimax:recarga-chunk";
+
+function marcaDeRecarga(): number {
+  try {
+    return Number(sessionStorage.getItem(CHAVE_RECARGA) ?? 0);
+  } catch {
+    return 0; // modo privado
+  }
+}
+
+function lazyPagina<T extends ComponentType<Record<string, never>>>(
+  carregar: () => Promise<{ default: T }>,
+) {
+  return lazy(() =>
+    carregar().catch((err: unknown) => {
+      const agora = Date.now();
+      if (agora - marcaDeRecarga() > 10_000) {
+        try {
+          sessionStorage.setItem(CHAVE_RECARGA, String(agora));
+        } catch {
+          // sem sessionStorage ainda vale recarregar uma vez
+        }
+        window.location.reload();
+        // Segura o render até a página recarregar, para não piscar erro.
+        return new Promise<never>(() => {});
+      }
+      throw err;
+    }),
+  );
+}
+
 // As páginas autenticadas viram chunks sob demanda: cada rota só baixa o seu
 // código quando é visitada. Isso tira do carregamento inicial bibliotecas
 // pesadas e específicas de página (jspdf/html2canvas no relatório, @uppy nos
 // anexos, @dnd-kit no kanban, react-markdown no assistente).
-const Fila = lazy(() => import("@/pages/fila"));
-const Dashboard = lazy(() => import("@/pages/dashboard"));
-const Projects = lazy(() => import("@/pages/projects"));
-const ProjectDetail = lazy(() => import("@/pages/project-detail"));
-const Members = lazy(() => import("@/pages/members"));
-const Trabalho = lazy(() => import("@/pages/kanban"));
-const Calendario = lazy(() => import("@/pages/calendario"));
-const Checklist = lazy(() => import("@/pages/checklist"));
-const Ajuda = lazy(() => import("@/pages/ajuda"));
-const Audit = lazy(() => import("@/pages/audit"));
-const Acessos = lazy(() => import("@/pages/acessos"));
-const Templates = lazy(() => import("@/pages/templates"));
-const Automacao = lazy(() => import("@/pages/automacao"));
-const Obra = lazy(() => import("@/pages/obra"));
-const CamposPersonalizados = lazy(() => import("@/pages/campos-personalizados"));
-const Reuniao = lazy(() => import("@/pages/reuniao"));
-const Desempenho = lazy(() => import("@/pages/desempenho"));
-const Assistente = lazy(() => import("@/pages/assistente"));
-const RelatorioProjeto = lazy(() => import("@/pages/relatorio-projeto"));
+const Fila = lazyPagina(() => import("@/pages/fila"));
+const Dashboard = lazyPagina(() => import("@/pages/dashboard"));
+const Projects = lazyPagina(() => import("@/pages/projects"));
+const ProjectDetail = lazyPagina(() => import("@/pages/project-detail"));
+const Members = lazyPagina(() => import("@/pages/members"));
+const Trabalho = lazyPagina(() => import("@/pages/kanban"));
+const Calendario = lazyPagina(() => import("@/pages/calendario"));
+const Checklist = lazyPagina(() => import("@/pages/checklist"));
+const Ajuda = lazyPagina(() => import("@/pages/ajuda"));
+const Audit = lazyPagina(() => import("@/pages/audit"));
+const Acessos = lazyPagina(() => import("@/pages/acessos"));
+const Templates = lazyPagina(() => import("@/pages/templates"));
+const Automacao = lazyPagina(() => import("@/pages/automacao"));
+const Obra = lazyPagina(() => import("@/pages/obra"));
+const CamposPersonalizados = lazyPagina(() => import("@/pages/campos-personalizados"));
+const Reuniao = lazyPagina(() => import("@/pages/reuniao"));
+const Desempenho = lazyPagina(() => import("@/pages/desempenho"));
+const Assistente = lazyPagina(() => import("@/pages/assistente"));
+const RelatorioProjeto = lazyPagina(() => import("@/pages/relatorio-projeto"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -193,6 +243,34 @@ function RoleLoading() {
   );
 }
 
+/**
+ * Rede de segurança da área de páginas: qualquer erro na página aberta parava
+ * o app inteiro e deixava a tela branca, sem dizer o que houve. Agora o erro
+ * fica contido na área de conteúdo — o menu continua de pé e dá para tentar
+ * de novo sem fechar o sistema.
+ */
+class ErroDePagina extends Component<{ children: ReactNode }, { erro: Error | null }> {
+  state: { erro: Error | null } = { erro: null };
+
+  static getDerivedStateFromError(erro: Error) {
+    return { erro };
+  }
+
+  render() {
+    if (!this.state.erro) return this.props.children;
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6 gap-3">
+        <p className="text-foreground font-medium">Não foi possível abrir esta página.</p>
+        <p className="text-sm text-muted-foreground max-w-sm">
+          Geralmente é a conexão caindo no meio do carregamento. Tente de novo; se insistir,
+          feche e abra o sistema.
+        </p>
+        <Button onClick={() => window.location.reload()}>Tentar de novo</Button>
+      </div>
+    );
+  }
+}
+
 function RoleHome() {
   const { isLoading } = useAppUser();
   const role = useEffectiveRole();
@@ -233,6 +311,7 @@ function ProtectedRoutes() {
       <Show when="signed-in">
         <Layout>
           <RoleGate>
+          <ErroDePagina>
           <Suspense fallback={<RoleLoading />}>
           <Switch>
             <Route path="/fila" component={Fila} />
@@ -270,6 +349,7 @@ function ProtectedRoutes() {
             <Route component={NotFound} />
           </Switch>
           </Suspense>
+          </ErroDePagina>
           </RoleGate>
         </Layout>
       </Show>
