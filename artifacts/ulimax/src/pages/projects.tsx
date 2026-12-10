@@ -33,6 +33,7 @@ import {
   Form,
   FormControl,
   FormField,
+  FormDescription,
   FormItem,
   FormLabel,
   FormMessage,
@@ -867,10 +868,16 @@ export default function Projects() {
                         <FormMessage />
                       </FormItem>
                     )} />
+                    {/* "Data Final" era ambíguo e foi o que originou o defeito:
+                        quem lia entendia prazo e gravava num campo de realizado.
+                        O rótulo agora diz no tempo verbal o que o campo é. */}
                     <FormField control={form.control} name="finalDate" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Data Final</FormLabel>
+                        <FormLabel>Projeto concluído em</FormLabel>
                         <FormControl><Input type="date" {...field} /></FormControl>
+                        <FormDescription className="text-[11px]">
+                          Só quando o desenho já terminou. Para prazo, use o campo de prazo contratado.
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )} />

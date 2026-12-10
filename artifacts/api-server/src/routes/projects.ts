@@ -6,6 +6,7 @@ import { logAudit, diffObjects } from "../lib/audit";
 import { runAutomations } from "../lib/automation-engine";
 import { carregarFeriados, prazoEntrega, contaDiasUteis } from "../lib/dias-uteis";
 import { carregarFaseDesde, faseDesdeDe } from "../lib/fase-desde";
+import { dataRealizadaNoFuturo } from "../lib/datas-realizadas";
 import { and, eq, inArray, count, isNull, sql } from "drizzle-orm";
 import {
   ListProjectsQueryParams,
@@ -383,6 +384,15 @@ router.post("/projects/import", requireExecutorOrGestor, async (req, res) => {
       errors.push({ row: i + 1, name: String(row.name ?? ""), message: "Nome é obrigatório" });
       continue;
     }
+    // Numa planilha de planejamento, "Data Final" quase sempre quer dizer
+    // prazo. Recusamos a linha em vez de gravar um prazo como realizado — e
+    // só essa linha, para a importação inteira não cair por uma célula.
+    const futura = dataRealizadaNoFuturo(row, hojeSP());
+    if (futura) {
+      errors.push({ row: i + 1, name, message: futura });
+      continue;
+    }
+
     const status: ImportStatus = isImportStatus(row.status) ? row.status : "a_iniciar";
     const priority: ImportPriority = isImportPriority(row.priority) ? row.priority : "medium";
     const materialType: ImportMaterial | null = isImportMaterial(row.materialType) ? row.materialType : null;
@@ -415,6 +425,10 @@ router.post("/projects", requireExecutorOrGestor, async (req, res) => {
   }
 
   const raw = req.body as Record<string, unknown>;
+
+  const futura = dataRealizadaNoFuturo(raw, hojeSP());
+  if (futura) return res.status(400).json({ error: futura });
+
   const [project] = await db
     .insert(projectsTable)
     .values({
@@ -477,6 +491,9 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
   if (!params.success || !body.success) {
     return res.status(400).json({ error: "Invalid input" });
   }
+
+  const futura = dataRealizadaNoFuturo(req.body as Record<string, unknown>, hojeSP());
+  if (futura) return res.status(400).json({ error: futura });
 
   if (req.appUser!.role === "executor") {
     const ok = await isExecutorParticipant(req.appUser!.email, params.data.id);

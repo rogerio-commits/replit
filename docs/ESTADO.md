@@ -325,6 +325,29 @@ sobrevive no cartão neutro, onde é o único sinal restante.
 Conferido renderizado (claro e escuro, com o CSS do build) antes de subir — o
 risco era texto apagado ficar ilegível sobre o fundo tingido no tema escuro.
 
+### Guarda contra prazo gravado como realizado — 2026-12-10
+A limpeza do banco corrigiu os projetos existentes, mas o defeito tinha portas
+abertas para voltar: a importação de CSV aceita uma coluna `data_final` /
+`final` (numa planilha de planejamento isso é prazo), o formulário completo
+tinha um campo rotulado só "Data Final", e a API aceita PATCH de qualquer
+origem. Corrigir só a tela deixaria o banco sujar de novo.
+
+Regra única no servidor, onde as três portas passam
+(`lib/datas-realizadas.ts`): **campo de realizado não aceita data futura**.
+Nada conclui amanhã. É o mesmo sinal que usamos para achar as linhas erradas
+na limpeza, agora aplicado na entrada.
+
+Cobre `finalDate`, `producaoFinalDate`, `implantacaoFinalDate` e
+`entregaFinalDate`. Datas de início e previsão ficam **de fora de propósito**:
+instalação e medição são legitimamente agendadas para o futuro.
+
+Na importação a recusa é **por linha** — uma célula errada não derruba a
+planilha inteira; a linha entra no relatório de erros com a explicação.
+
+11 testes novos em `datas-realizadas.test.mjs` (28 no total). O rótulo "Data
+Final" do formulário completo virou "Projeto concluído em", com a explicação
+embaixo: era a ambiguidade que originou tudo isso.
+
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
