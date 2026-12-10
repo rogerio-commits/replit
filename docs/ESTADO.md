@@ -274,6 +274,27 @@ da Fila e no relatório impresso, que vai para a obra.
 Mapa com pinos foi descartado de propósito: bonito em demonstração e sem valor
 para o volume de obras simultâneas da empresa.
 
+### Calendário de feriados: `scripts/feriados.sql`
+Nacionais de 2026 (resto) a 2029, com Carnaval, Sexta-feira Santa e Corpus
+Christi **calculados pelo algoritmo da Páscoa**, não digitados. Re-executável
+(guarda `WHERE NOT EXISTS` por `inicio` + `descricao`).
+
+**A regra da tabela é literal: toda linha é um dia em que a fábrica não
+trabalha.** `tipo` é rótulo humano — a conta trata nacional, facultativo e
+recesso igual. Carnaval e Corpus Christi entraram como `facultativo` porque não
+são feriados nacionais por lei (ponto facultativo federal): se a fábrica
+trabalha, a linha tem de ser apagada, senão todo prazo alonga um dia.
+
+O recesso é o item de maior peso: a virada 2026/27 move o prazo de 90 úteis em
+**21 dias** (de 15/04 para 06/05 para um marco zero em 10/12/2026). As datas no
+arquivo são chute, e a descrição diz "(CONFIRMAR)" de propósito — rodar sem
+ajustar deixa o erro visível na tabela em vez de escondido dentro de um prazo.
+
+Faltam os municipais/estaduais (modelo comentado no arquivo) e, a partir de
+2030, o calendário fica vazio de novo — e calendário vazio não quebra nada, só
+devolve prazo otimista em silêncio. Guarda de "calendário termina em X" está no
+backlog.
+
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
