@@ -114,6 +114,7 @@ import { VisitRdoActions } from "@/components/visit-rdo-actions";
 import { PROJECT_STATUSES } from "@/lib/project-status";
 import { useAppUser, useIsGestor } from "@/hooks/useAppUser";
 import { cn } from "@/lib/utils";
+import { mensagemDoErro } from "@/lib/erros";
 
 const projectSchema = z.object({
   name: z.string().min(1, "Nome obrigatório"),
@@ -399,7 +400,12 @@ export default function ProjectDetail() {
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
         setLocation("/projects");
       },
-      onError: () => toast({ title: "Erro ao excluir projeto", variant: "destructive" }),
+      onError: (err: unknown) =>
+        toast({
+          title: "Erro ao excluir projeto",
+          description: mensagemDoErro(err, "Tente novamente."),
+          variant: "destructive",
+        }),
     });
   };
 

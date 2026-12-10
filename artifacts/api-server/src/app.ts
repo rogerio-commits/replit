@@ -93,6 +93,26 @@ app.use(
     if (res.headersSent) {
       return;
     }
+
+    /**
+     * 23503 = violação de chave estrangeira. Na prática: alguém tentou excluir
+     * um projeto ou tarefa que ainda tem registros ligados numa tabela cuja
+     * chave não foi criada com ON DELETE CASCADE.
+     *
+     * Devolver "Internal Server Error" aqui esconde a causa de quem está
+     * usando E de quem vai investigar — o nome da tabela que está segurando a
+     * exclusão é exatamente a informação que resolve o problema.
+     */
+    if (err.code === "23503") {
+      const tabela = err.detail?.match(/table "([^"]+)"/)?.[1];
+      res.status(409).json({
+        error: tabela
+          ? `Não foi possível excluir: ainda existem registros ligados a este item na tabela "${tabela}".`
+          : "Não foi possível excluir: ainda existem registros ligados a este item.",
+      });
+      return;
+    }
+
     res.status(500).json({ error: "Internal Server Error" });
   },
 );

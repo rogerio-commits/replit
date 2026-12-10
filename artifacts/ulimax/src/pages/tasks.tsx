@@ -71,6 +71,7 @@ import { BatchCreateTasks } from "@/components/batch-create-tasks";
 import { TagBadge } from "@/components/task-tags";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { cn } from "@/lib/utils";
+import { mensagemDoErro } from "@/lib/erros";
 
 const TASK_STATUS_LABELS: Record<string, string> = {
   todo: "A Fazer",
@@ -273,7 +274,12 @@ export default function Tasks({ embedded = false }: { embedded?: boolean } = {})
         queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
         setSelectedIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
       },
-      onError: () => toast({ title: "Erro ao remover tarefa", variant: "destructive" }),
+      onError: (err: unknown) =>
+        toast({
+          title: "Erro ao remover tarefa",
+          description: mensagemDoErro(err, "Tente novamente."),
+          variant: "destructive",
+        }),
     });
   };
 
