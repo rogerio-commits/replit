@@ -81,60 +81,68 @@
 
   --opaque-button-border-intensity: -8; 
 
-  --elevate-1: rgba(0,0,0, .03);
-  --elevate-2: rgba(0,0,0, .08);
+  --elevate-1: rgba(0,0,0, .05);
+  --elevate-2: rgba(0,0,0, .11);
 
   /* Brand: #1B1B1B background neutral */
-  --background: 0 0% 97%;
-  --foreground: 0 0% 11%; /* #1B1B1B */
+  --background: 0 0% 95%;
+  --foreground: 0 0% 9%; /* #1B1B1B, um ponto mais fundo */
 
-  /* Brand: #D5D8D8 → 180 3% 84% */
-  --border: 180 3% 87%;
+  /* Brand: #D5D8D8 → 180 3% 84%. Subimos o contraste da borda: a 87% ela
+     praticamente não existia sobre o cartão branco, e sem aresta tudo lê
+     como uma mancha só. */
+  --border: 180 4% 80%;
 
   --card: 0 0% 100%;
   --card-foreground: 0 0% 11%;
-  --card-border: 180 3% 88%;
+  --card-border: 180 4% 81%;
 
   /* Sidebar segue o tema: clara aqui, escura no bloco .dark */
   --sidebar: 0 0% 100%;
   --sidebar-foreground: 0 0% 11%;
-  --sidebar-border: 180 3% 88%;
+  --sidebar-border: 180 4% 81%;
   --sidebar-primary: 0 0% 11%;
   --sidebar-primary-foreground: 0 0% 98%;
-  --sidebar-accent: 0 0% 93%;
+  --sidebar-accent: 0 0% 89%;
   --sidebar-accent-foreground: 0 0% 11%;
   --sidebar-ring: 0 0% 40%;
 
   --popover: 0 0% 100%;
   --popover-foreground: 0 0% 11%;
-  --popover-border: 180 3% 88%;
+  --popover-border: 180 4% 81%;
 
   /* Brand primary: #1B1B1B */
   --primary: 0 0% 11%;
   --primary-foreground: 0 0% 100%;
 
   /* Brand accent: #D5D8D8 tones */
-  --secondary: 180 3% 95%;
+  --secondary: 180 4% 91%;
   --secondary-foreground: 0 0% 11%;
 
-  --muted: 180 3% 95%;
-  --muted-foreground: 0 0% 44%;
+  --muted: 180 4% 91%;
+  /* Era 44%. Em rótulos de 10-11px — que é onde esse token mais aparece
+     nesta interface — 44% sobre branco sumia. 32% ainda lê como
+     secundário, mas lê. */
+  --muted-foreground: 0 0% 32%;
 
-  --accent: 180 3% 91%;
+  --accent: 180 4% 87%;
   --accent-foreground: 0 0% 11%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 180 3% 87%;
+  --input: 180 4% 76%;
   --ring: 0 0% 40%;
 
-  /* Charts using brand palette */
-  --chart-1: 0 0% 11%;   /* #1B1B1B */
-  --chart-2: 0 0% 35%;
-  --chart-3: 180 3% 58%;  /* mid #D5D8D8 */
-  --chart-4: 180 3% 78%;
-  --chart-5: 180 3% 90%;
+  /* A paleta de gráficos era cinco tons de cinza. Fiel à marca e ilegível
+     como dado: duas séries vizinhas ficavam indistinguíveis, e o gráfico
+     inteiro lia como uma mancha. Cinco matizes separados, todos escuros o
+     bastante para ler sobre branco. */
+  --chart-1: 211 86% 42%;  /* azul */
+  --chart-2: 28 88% 45%;   /* âmbar */
+  --chart-3: 162 72% 32%;  /* verde */
+  --chart-4: 268 62% 52%;  /* violeta */
+  --chart-5: 344 72% 48%;  /* rosa */
 
   /* Brand fonts */
   --app-font-sans: 'Red Hat Display', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -215,11 +223,12 @@
   --input: 0 0% 18%;
   --ring: 180 3% 60%;
 
-  --chart-1: 180 3% 84%;   /* #D5D8D8 */
-  --chart-2: 0 0% 65%;
-  --chart-3: 0 0% 45%;
-  --chart-4: 0 0% 28%;
-  --chart-5: 0 0% 16%;
+  /* Mesmos matizes do tema claro, clareados para o fundo escuro. */
+  --chart-1: 211 90% 65%;
+  --chart-2: 28 92% 60%;
+  --chart-3: 162 62% 48%;
+  --chart-4: 268 76% 72%;
+  --chart-5: 344 78% 66%;
 }
 
 @layer base {
@@ -228,7 +237,21 @@
   }
 
   body {
-    @apply font-sans antialiased bg-background text-foreground;
+    @apply font-sans bg-background text-foreground;
+    /* Peso 500 em vez de 400. A interface é quase toda rótulo curto e
+       célula de tabela em 10-13px, onde o 400 da Red Hat Display fica
+       fino demais para bater o olho. Os pesos 600 e 700 continuam acima,
+       então a hierarquia não achata. */
+    font-weight: 500;
+  }
+
+  /* `antialiased` (-webkit-font-smoothing) AFINA a letra no macOS — é o
+     que mais contribuía para a sensação de texto apagado no tema claro.
+     No fundo escuro ele é necessário, senão a letra incha e borra; então
+     cada tema recebe a renderização que lhe serve. */
+  .dark body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4 {

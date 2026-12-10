@@ -348,6 +348,34 @@ planilha inteira; a linha entra no relatório de erros com a explicação.
 Final" do formulário completo virou "Projeto concluído em", com a explicação
 embaixo: era a ambiguidade que originou tudo isso.
 
+### Tema claro mais forte — 2026-12-10
+O gestor relatou a tela "apagada" no tema claro. Eram três causas somadas,
+todas em `src/index.css`:
+
+**1. `--muted-foreground` a 44%.** É o token que, nesta interface, mais
+aparece em rótulo de 10-11px (cartão do Kanban, cabeçalho de tabela, célula
+secundária). A 44% sobre branco, nesse tamanho, sumia. Foi para 32%.
+
+**2. Arestas invisíveis.** `--border` a 87% sobre cartão branco praticamente
+não existia, e sem aresta a página lê como uma mancha só. Bordas, `--input`
+(76%) e os fundos `--muted`/`--secondary`/`--accent` subiram de contraste;
+o fundo geral foi de 97% para 95%, dando presença ao cartão branco.
+
+**3. A paleta de gráficos era cinco tons de cinza** — fiel à marca e ilegível
+como dado: duas séries vizinhas ficavam indistinguíveis. Virou cinco matizes
+(azul, âmbar, verde, violeta, rosa), com as versões claras no tema escuro.
+
+Peso do corpo de 400 para 500: a interface é quase toda rótulo curto e célula
+de tabela em 10-13px, onde o 400 da Red Hat Display fica fino. 600 e 700
+seguem acima, então a hierarquia não achata.
+
+E `antialiased` saiu do `body` para `.dark body`: o `-webkit-font-smoothing`
+**afina** a letra no macOS e era parte grande da sensação de apagado no claro.
+No fundo escuro ele continua necessário, senão a letra incha.
+
+Conferido antes/depois lado a lado, com os dois CSS compilados e marcação real
+da aplicação, nos dois temas.
+
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
