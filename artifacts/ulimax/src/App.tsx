@@ -246,15 +246,58 @@ function RoleLoading() {
 
 /**
  * Rede de segurança da área de páginas: qualquer erro na página aberta parava
- * o app inteiro e deixava a tela branca, sem dizer o que houve. Agora o erro
- * fica contido na área de conteúdo — o menu continua de pé e dá para tentar
- * de novo sem fechar o sistema.
+ * o app inteiro e deixava a tela branca, sem dizer o que houve. O erro fica
+ * contido na área de conteúdo — o menu continua de pé.
+ *
+ * Duas correções de 11/12/2026, as duas vindas de relato de campo ("tenho que
+ * dar enter para a página carregar", e bug já corrigido que continuava
+ * aparecendo):
+ *
+ * 1. **O estado do erro agora é limpo ao trocar de rota.** Antes nada o
+ *    limpava. Como esta classe embrulha o `<Switch>` inteiro, depois do
+ *    primeiro erro a pessoa clicava no menu e a área de conteúdo seguia
+ *    mostrando a mesma tela de erro — o sistema parecia travado e a única
+ *    saída era recarregar na mão. Daí o "preciso dar enter". Trocar de página
+ *    é o sinal certo para tentar de novo: é a pessoa dizendo que quer outra
+ *    coisa, não a mesma de novo.
+ *
+ * 2. **O erro é registrado e mostrado.** Sem `componentDidCatch` o erro não
+ *    ia para lugar nenhum, e a tela afirmava "geralmente é a conexão" — um
+ *    palpite no lugar do fato. Num sistema sem monitoramento, quem está na
+ *    tela é a única testemunha: ela precisa poder copiar o que houve e
+ *    mandar, senão o relato chega como "está dando erro" e não há o que
+ *    investigar.
  */
-class ErroDePagina extends Component<{ children: ReactNode }, { erro: Error | null }> {
-  state: { erro: Error | null } = { erro: null };
+class ErroDePagina extends Component<
+  { children: ReactNode; rota: string },
+  { erro: Error | null; copiado: boolean }
+> {
+  state: { erro: Error | null; copiado: boolean } = { erro: null, copiado: false };
 
   static getDerivedStateFromError(erro: Error) {
     return { erro };
+  }
+
+  componentDidCatch(erro: Error, info: { componentStack?: string | null }) {
+    // Console é o único destino que existe hoje. Fica explícito e com rótulo
+    // para quem abrir o inspetor achar de primeira.
+    console.error("[ulimax] erro na página:", erro, info.componentStack);
+  }
+
+  componentDidUpdate(anterior: { rota: string }) {
+    if (anterior.rota !== this.props.rota && this.state.erro !== null) {
+      this.setState({ erro: null, copiado: false });
+    }
+  }
+
+  private detalhes(): string {
+    const e = this.state.erro;
+    return [
+      `Versão: ${__APP_VERSION__}`,
+      `Página: ${this.props.rota}`,
+      `Quando: ${new Date().toLocaleString("pt-BR")}`,
+      `Erro: ${e?.name ?? "Error"}: ${e?.message ?? "sem mensagem"}`,
+    ].join("\n");
   }
 
   render() {
@@ -262,11 +305,35 @@ class ErroDePagina extends Component<{ children: ReactNode }, { erro: Error | nu
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6 gap-3">
         <p className="text-foreground font-medium">Não foi possível abrir esta página.</p>
-        <p className="text-sm text-muted-foreground max-w-sm">
-          Geralmente é a conexão caindo no meio do carregamento. Tente de novo; se insistir,
-          feche e abra o sistema.
+        <p className="text-sm text-muted-foreground max-w-md">
+          Pode ser a conexão caindo no meio do carregamento, ou uma falha no sistema.
+          Clicar em outra página no menu já tenta de novo.
         </p>
-        <Button onClick={() => window.location.reload()}>Tentar de novo</Button>
+        {/* A mensagem técnica fica à vista, não escondida: é ela que
+            transforma "está dando erro" em algo investigável. */}
+        <pre className="text-[11px] text-left text-muted-foreground bg-muted rounded-md px-3 py-2 max-w-md overflow-x-auto whitespace-pre-wrap">
+          {this.detalhes()}
+        </pre>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => window.location.reload()}>Tentar de novo</Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(this.detalhes())
+                .then(() => this.setState({ copiado: true }))
+                .catch(() => {
+                  // Sem permissão de área de transferência o texto continua
+                  // na tela acima, de onde dá para copiar à mão.
+                });
+            }}
+          >
+            {this.state.copiado ? "Copiado" : "Copiar detalhes"}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Mande os detalhes para o gestor — é o que permite corrigir de verdade.
+        </p>
       </div>
     );
   }
@@ -305,7 +372,7 @@ function HomeRedirect() {
 }
 
 function ProtectedRoutes() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   useKeyboardShortcuts(navigate);
   return (
     <>
@@ -315,7 +382,10 @@ function ProtectedRoutes() {
         <AvisoNovaVersao />
         <Layout>
           <RoleGate>
-          <ErroDePagina>
+          {/* `rota` existe só para o boundary saber que a pessoa pediu outra
+              página e poder tentar de novo. Sem isso ele travava a área de
+              conteúdo até alguém recarregar na mão. */}
+          <ErroDePagina rota={location}>
           <Suspense fallback={<RoleLoading />}>
           <Switch>
             <Route path="/fila" component={Fila} />

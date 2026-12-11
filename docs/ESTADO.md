@@ -441,6 +441,46 @@ informativo**: aba de antes de 11/12/2026 não manda o cabeçalho, e não saber 
 chamada da API pagar uma consulta que já se sabe que vai falhar. **A tela
 `/acessos` em si precisa do SQL rodado** — ela seleciona a coluna.
 
+### "Tenho que dar enter para a página carregar" e "não consigo excluir" — 2026-12-11
+Relato do Thiago (`gestor_obras`): **todos** os bugs já corrigidos continuavam
+acontecendo com ele. Dez correções não desaparecem juntas — isso é um sintoma,
+não dez. Investigação, na ordem:
+
+**Endereço errado — descartado.** `gestao-de-projetos.replit.app` está morto
+(404). `gestao-de-projetos.vercel.app` está vivo, mas é **outro sistema**
+("Gestão de Projetos - HSA": Supabase Auth, dhtmlx/Konva/Leaflet, fala direto
+com outro projeto Supabase). E as sessões dele no `access_log` são sessões do
+**Clerk**, gravadas pelo nosso `requireAuth` — ele está no sistema certo.
+
+**Aba velha — descartado.** Ele autenticou novo em 11/12 às 14:55, e sessão
+nova exige carregar a página. O build no ar naquela hora era `9146757`, que já
+tinha todas as correções funcionais.
+
+**A causa real: o `ErroDePagina` nunca se resetava.** `getDerivedStateFromError`
+gravava o erro e **nada limpava esse estado**. Como o boundary embrulha o
+`<Switch>` inteiro, depois do primeiro erro em qualquer página a área de
+conteúdo ficava presa na tela de erro — a pessoa clicava no menu e nada
+mudava. A única saída era recarregar na mão: **é exatamente "preciso dar enter
+para carregar"**. E qualquer bug corrigido depois continuava "acontecendo",
+porque a tela nunca chegava a ser renderizada de novo. Agora o boundary recebe
+`rota` e limpa o erro quando a rota muda.
+
+Também não havia `componentDidCatch`: o erro não ia a lugar nenhum, e a tela
+afirmava "geralmente é a conexão" — palpite no lugar do fato. Agora registra no
+console e **mostra** versão, página, hora e a mensagem, com botão de copiar.
+Num sistema sem monitoramento, quem está na tela é a única testemunha.
+
+**Exclusão de projeto:** a confirmação comparava o nome digitado com
+igualdade exata (`deleteConfirmName !== project.name`). Espaço sobrando no
+banco, caixa diferente ou dois espaços entre palavras deixavam o botão cinza
+para sempre — e do outro lado isso lê como "o sistema não deixa excluir".
+Agora normaliza pontas, espaços repetidos e caixa (`normalizarNome`); acento
+continua exigido, porque a exclusão é irreversível. E quando não bate, a tela
+diz o que falta em vez de só desabilitar.
+
+**Buraco que fica:** não há boundary na raiz, só na área de conteúdo. Um erro
+dentro do próprio `Layout` ainda dá tela branca.
+
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **`access_log.app_version` (2026-12-11)** · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 

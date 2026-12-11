@@ -364,6 +364,17 @@ function EnderecoDaObra({
   );
 }
 
+/**
+ * Põe o nome digitado e o nome gravado na mesma forma antes de comparar:
+ * tira espaço das pontas, colapsa espaços repetidos no meio e ignora a caixa.
+ * Acento NÃO é ignorado de propósito — "Residência" e "Residencia" são nomes
+ * diferentes, e numa exclusão irreversível é melhor exigir o acento certo do
+ * que afrouxar demais a trava.
+ */
+function normalizarNome(v: string): string {
+  return v.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+}
+
 export default function ProjectDetail() {
   const { id } = useParams();
   const projectId = parseInt(id || "0", 10);
@@ -549,6 +560,20 @@ export default function ProjectDetail() {
       }
     );
   };
+
+  // A confirmação por digitação existe para obrigar a pessoa a parar e ler o
+  // nome — não para ser um ditado. Comparar com igualdade exata transformava
+  // isso em muro: nome com espaço sobrando no banco, maiúscula diferente ou
+  // dois espaços entre palavras deixavam o botão cinza para sempre, e quem
+  // estava do outro lado concluía "não consigo excluir o projeto". A trava
+  // continua (é preciso escrever o nome), só não depende mais de acertar
+  // caixa e espaçamento.
+  // `project` ainda pode não ter carregado aqui (o early return vem depois),
+  // e nesse caso o nome normalizado é "" — então a confirmação nunca bate por
+  // acidente com um campo vazio.
+  const confirmacaoBate =
+    normalizarNome(deleteConfirmName) !== "" &&
+    normalizarNome(deleteConfirmName) === normalizarNome(project?.name ?? "");
 
   const onDeleteProject = () => {
     deleteProject.mutate({ id: projectId }, {
@@ -1087,6 +1112,15 @@ export default function ProjectDetail() {
                         onChange={(e) => setDeleteConfirmName(e.target.value)}
                         autoComplete="off"
                       />
+                      {/* Botão cinza sem explicação é o que fazia a pessoa
+                          achar que o sistema não deixava excluir. Agora a
+                          tela diz o que falta. */}
+                      {deleteConfirmName !== "" && !confirmacaoBate && (
+                        <p className="text-xs text-amber-700 dark:text-amber-400">
+                          O nome digitado ainda não confere com o nome do projeto acima.
+                          Maiúsculas e espaços não importam; acentos sim.
+                        </p>
+                      )}
                     </div>
                     <DialogFooter>
                       <DialogClose asChild>
@@ -1095,7 +1129,7 @@ export default function ProjectDetail() {
                       <Button
                         variant="destructive"
                         onClick={onDeleteProject}
-                        disabled={deleteProject.isPending || deleteConfirmName !== project.name}
+                        disabled={deleteProject.isPending || !confirmacaoBate}
                       >
                         {deleteProject.isPending ? "Excluindo..." : "Excluir Projeto"}
                       </Button>
