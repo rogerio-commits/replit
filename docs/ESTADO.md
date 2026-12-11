@@ -124,7 +124,7 @@ Conceitos eliminados: plano de ação, item de plano, cobrança, Meu Dia.
 - Calendário de equipes: evento (`installation_events`) agora liga a **obra** (`project_id`, o form nunca preenchia) ou a **assistência** (`assistencia_id`, coluna NOVA — obra antiga fora do sistema). Painéis 'Aguardando agendamento' (obras) e 'Assistências aguardando equipe' com botão que abre o diálogo preenchido; equipe é select das existentes + nova; duração em botões 1/2/3/5 dias; aviso (não bloqueia) de conflito de equipe no form e ao arrastar. Agendar assistência grava `scheduledDate` e status `em_andamento` no chamado.
 - Anexos: `attachments.category` (planta/aprovacao/rdo/diario/visita/outro).
 - Checklist de esquadrias (`/checklist`): FORA dos menus desde 2026-08-05 — zero peças cadastradas em produção, ninguém controla peça a peça; o acompanhamento da instalação vive no Calendário (equipe/data), na fase do projeto e nas visitas com RDO. Página e rota preservadas; para reativar, devolver o item aos menus em `layout.tsx`.
-- UpdateNotifier: aba avisa "Nova versão disponível" (5min/focus).
+- Detecção de versão nova: `useNovaVersao` + `AvisoNovaVersao` (ver seção própria). O antigo `UpdateNotifier` foi **removido em 2026-12-11** — eram dois detectores no mesmo canto da tela.
 
 ## Prazo contratual em dias úteis — 2026-12-10
 
@@ -404,6 +404,24 @@ metade. Passou a depender só de `location`, lendo o pendente de uma ref.
 
 Testado com o mecanismo rodando no navegador: linha de base sem falso
 positivo, troca do `version.json` simulando deploy, detecção e faixa.
+
+**Correção no mesmo dia:** já existia um detector no projeto —
+`update-notifier.tsx`, montado em `layout.tsx`, comparando o script de
+entrada em execução com o `index.html` servido. Subiram os dois, nas mesmas
+coordenadas de tela (`fixed bottom-4 left-1/2`). O antigo foi **removido**: era
+dispensável no X (aviso que se fecha é aviso que se ignora), só ouvia
+`visibilitychange` e baixava o `index.html` inteiro para comparar. Ficou o
+`useNovaVersao`. **Antes de criar mecanismo de plataforma, procurar se já
+existe** — `grep` por "nova versão"/"update" teria achado.
+
+**Versão visível no menu do usuário.** `__APP_VERSION__` é assada no bundle
+pelo `define` do Vite (commit curto, via `VERCEL_GIT_COMMIT_SHA` → `git
+rev-parse` → `"dev"`) e aparece sob o e-mail no menu da barra lateral. Para
+*detectar* deploy, embutir no bundle seria errado (daí o `version.json`); para
+*exibir*, é o único jeito correto — é a identidade do código que aquela aba
+carregou, não o que o servidor serve agora. Sem isso, todo relato de bug é
+indistinguível de aba velha: agora dá para pedir o número e comparar com o
+commit no ar.
 
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).

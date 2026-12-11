@@ -2,6 +2,26 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import { execSync } from "child_process";
+
+// ── Identidade do build ──────────────────────────────────────────────────────
+// Vai assada no bundle e aparece no menu do usuário. Serve para uma pergunta
+// que antes não tinha resposta: quando alguém relata um bug já corrigido, essa
+// pessoa está na versão corrigida ou numa aba aberta desde ontem? O mesmo
+// valor é gravado no `version.json` por scripts/build-vercel.mjs, que é quem
+// detecta deploy novo; aqui é só para o humano ler e dizer qual é a dele.
+function identificarBuild(): string {
+  // Na Vercel o commit vem pronto no ambiente; o .git pode não estar lá.
+  const daVercel = process.env.VERCEL_GIT_COMMIT_SHA;
+  if (daVercel) return daVercel.slice(0, 7);
+  try {
+    return execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+  } catch {
+    // Sem git e sem Vercel (um tarball, um container de build enxuto): melhor
+    // dizer "dev" do que mentir um número que não aponta para commit nenhum.
+    return "dev";
+  }
+}
 
 const rawPort = process.env.PORT;
 const port = rawPort ? Number(rawPort) : 3000;
@@ -10,6 +30,9 @@ const basePath = process.env.BASE_PATH ?? "/";
 
 export default defineConfig({
   base: basePath,
+  define: {
+    __APP_VERSION__: JSON.stringify(identificarBuild()),
+  },
   plugins: [react(), tailwindcss({ optimize: false })],
   resolve: {
     alias: {

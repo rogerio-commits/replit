@@ -42,7 +42,6 @@ import {
 import { NotificationBell } from "@/components/notification-bell";
 import { DarkModeToggle } from "@/components/dark-mode-toggle";
 import { CommandPalette } from "@/components/command-palette";
-import { UpdateNotifier } from "@/components/update-notifier";
 import { TourGuide, openTour } from "@/components/tour-guide";
 import { QuickCreate } from "@/components/quick-create";
 import { BreadcrumbNav } from "@/components/breadcrumb-nav";
@@ -294,7 +293,6 @@ export function Layout({ children }: LayoutProps) {
           </div>
           <TourGuide />
           <CommandPalette />
-          <UpdateNotifier />
           <div className="p-3 border-t border-sidebar-border">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -313,6 +311,14 @@ export function Layout({ children }: LayoutProps) {
                 <div className="px-2 py-1.5">
                   <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
                   <p className="text-xs text-muted-foreground truncate">{user?.emailAddresses?.[0]?.emailAddress ?? ""}</p>
+                  {/* A versão do código que ESTA aba está rodando, assada no
+                      bundle durante o build — não lida da rede. É a única
+                      forma de responder "você está na versão corrigida?" sem
+                      adivinhar: sem isso, todo relato de bug é indistinguível
+                      de uma aba velha rodando o código de ontem. */}
+                  <p className="text-[11px] text-muted-foreground/70 font-mono tabular-nums mt-0.5">
+                    versão {__APP_VERSION__}
+                  </p>
                 </div>
                 {isRealGestor && (
                   <>
