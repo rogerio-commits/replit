@@ -478,8 +478,28 @@ Agora normaliza pontas, espaços repetidos e caixa (`normalizarNome`); acento
 continua exigido, porque a exclusão é irreversível. E quando não bate, a tela
 diz o que falta em vez de só desabilitar.
 
-**Buraco que fica:** não há boundary na raiz, só na área de conteúdo. Um erro
-dentro do próprio `Layout` ainda dá tela branca.
+**Buraco fechado no mesmo dia.** A tela de erro saiu do `App.tsx` para
+`components/erro-boundary.tsx`, como uma classe só usada em dois níveis:
+`escopo="pagina"` (com `rota`, dentro do `Layout`) e `escopo="aplicacao"` (sem
+`rota`, no `main.tsx`, por fora de tudo — pega erro no `Layout`, no roteador e
+no provedor de autenticação). Sem `rota` na raiz de propósito: se a casca
+quebrou não há para onde navegar, e recarregar é a única saída honesta.
+
+Esse arquivo **não importa nada além do React**, nem o nosso `Button`: é a
+última tela antes do branco, e não pode cair junto com o componente que a fez
+aparecer. Classes do Tailwind podem ficar — o CSS é arquivo separado e
+sobrevive ao JavaScript quebrado. Não há recarga automática: erro
+determinístico na raiz viraria laço de recarga, e aí a pessoa não consegue nem
+ler o que houve para contar.
+
+Verificado no navegador, não só por tipo: harness isolado com o componente
+real compilado por esbuild e o CSS de produção. Confirmados (a) página quebra
+→ tela de erro em vez de branco, (b) trocar de rota → conteúdo volta, que é a
+correção do "preciso dar enter", (c) escopo de aplicação com sua própria
+mensagem, (d) tema escuro legível, (e) **o caminho de falha da cópia**: com a
+permissão de área de transferência negada, o botão não ficava em silêncio —
+agora a tela manda selecionar o texto à mão. Botão que não faz nada ao ser
+clicado é a mesma armadilha do botão cinza sem explicação.
 
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **`access_log.app_version` (2026-12-11)** · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).

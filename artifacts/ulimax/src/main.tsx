@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { setAppVersion } from "@workspace/api-client-react";
+import { ErroBoundary } from "@/components/erro-boundary";
 import App from "./App";
 import "./index.css";
 
@@ -8,4 +9,13 @@ import "./index.css";
 // numa aba aberta há dias — sem precisar perguntar a ninguém.
 setAppVersion(__APP_VERSION__);
 
-createRoot(document.getElementById("root")!).render(<App />);
+// Boundary da raiz, fora de tudo: pega erro no `Layout`, no roteador e no
+// provedor de autenticação — lugares onde o boundary da área de conteúdo não
+// alcança e o resultado era tela branca sem explicação. Sem `rota` de
+// propósito: se a casca quebrou, não há para onde navegar, e recarregar é a
+// única saída honesta.
+createRoot(document.getElementById("root")!).render(
+  <ErroBoundary escopo="aplicacao">
+    <App />
+  </ErroBoundary>,
+);
