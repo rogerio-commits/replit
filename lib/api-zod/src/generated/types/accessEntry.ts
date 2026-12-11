@@ -20,4 +20,9 @@ export interface AccessEntry {
   ultimaAtividade: string;
   /** @nullable */
   dispositivo: string | null;
+  /**
+     * Commit curto do código que essa sessão estava rodando. Nulo = aba que não informa versão.
+     * @nullable
+     */
+  versao: string | null;
 }

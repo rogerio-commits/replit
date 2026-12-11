@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import {
   ShieldCheck, HardHat, PencilRuler, Wrench, Eye, Search,
   Smartphone, Monitor, Tablet, ChevronDown, LogIn, CircleSlash, Clock,
+  Check, AlertTriangle,
 } from "lucide-react";
 
 type SystemRole = "gestor" | "gestor_obras" | "projetista_gestor" | "executor" | "observador";
@@ -45,6 +46,41 @@ function RoleBadge({ role }: { role: string }) {
     <span className={cn("inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border", meta.cls)}>
       <Icon className="h-3 w-3" />
       {meta.label}
+    </span>
+  );
+}
+
+/**
+ * Qual código a aba daquela pessoa estava rodando.
+ *
+ * A comparação é contra a versão DESTA aba, não contra "a versão mais nova do
+ * sistema" — este painel não sabe qual é. Daí o texto dizer "igual à sua": é o
+ * que a tela pode afirmar com honestidade. Se a aba do gestor estiver velha,
+ * o detector de versão a recarrega, e aí a comparação volta a valer.
+ *
+ * `null` é o caso mais informativo: aba anterior a 11/12/2026 não manda a
+ * versão. Não saber já é a resposta — é código antigo rodando.
+ */
+function VersaoTag({ versao }: { versao: string | null }) {
+  const atual = versao !== null && versao === __APP_VERSION__;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 text-[11px] font-mono",
+        atual
+          ? "text-muted-foreground"
+          : "text-amber-700 dark:text-amber-400 font-semibold",
+      )}
+      title={
+        versao === null
+          ? "Esta aba não informa a versão: é código anterior a 11/12/2026. Um recarregamento resolve."
+          : atual
+            ? "Mesma versão que a sua aba está rodando."
+            : `Rodando ${versao}; a sua aba está em ${__APP_VERSION__}. Um recarregamento resolve.`
+      }
+    >
+      {atual ? <Check className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
+      {versao ?? "versão anterior"}
     </span>
   );
 }
@@ -93,6 +129,7 @@ function HistoricoPessoa({ userId }: { userId: number }) {
               ` de ${format(new Date(e.ultimaAtividade), "d MMM", { locale: ptBR })}`}
           </span>
           <DeviceTag dispositivo={e.dispositivo} />
+          <VersaoTag versao={e.versao} />
         </div>
       ))}
     </div>
@@ -138,6 +175,11 @@ function LinhaPessoa({ pessoa }: { pessoa: AccessSummary }) {
             </span>
             <DeviceTag dispositivo={pessoa.ultimoDispositivo} />
           </div>
+          {pessoa.ultimoAcesso && (
+            <div className="flex items-center justify-end mt-0.5">
+              <VersaoTag versao={pessoa.ultimaVersao} />
+            </div>
+          )}
         </div>
 
         <ChevronDown className={cn("h-4 w-4 text-muted-foreground shrink-0 transition-transform", aberto && "rotate-180")} />
@@ -151,6 +193,7 @@ function LinhaPessoa({ pessoa }: { pessoa: AccessSummary }) {
             {pessoa.entradas} {pessoa.entradas === 1 ? "entrada" : "entradas"}
           </span>
           <DeviceTag dispositivo={pessoa.ultimoDispositivo} />
+          {pessoa.ultimoAcesso && <VersaoTag versao={pessoa.ultimaVersao} />}
         </div>
       </div>
 

@@ -28,4 +28,9 @@ export interface AccessSummary {
   primeiroAcesso: string | null;
   /** @nullable */
   ultimoDispositivo: string | null;
+  /**
+     * Commit curto do código que a aba desta pessoa estava rodando na última chamada. Nulo = aba anterior a 11/12/2026, que não informa versão — ou seja, código antigo. Serve para separar bug real de aba aberta há dias.
+     * @nullable
+     */
+  ultimaVersao: string | null;
 }

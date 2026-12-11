@@ -17,6 +17,7 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
+let _appVersion: string | null = null;
 
 /**
  * Set a base URL that is prepended to every relative request URL
@@ -42,6 +43,22 @@ export function setBaseUrl(url: string | null): void {
  */
 export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
   _authTokenGetter = getter;
+}
+
+/**
+ * Register the version of the client bundle making the calls. When set, an
+ * `X-App-Version: <version>` header is attached to every request.
+ *
+ * This exists for one diagnostic question a server cannot otherwise answer: a
+ * single-page app left open for days keeps running the code it loaded on the
+ * first morning, so a bug report may describe code that was replaced long ago.
+ * The header makes the running version visible server-side, so "the system
+ * still has this bug" and "this tab still has this bug" stop looking alike.
+ *
+ * Pass `null` to clear it.
+ */
+export function setAppVersion(version: string | null): void {
+  _appVersion = version && version.trim() !== "" ? version.trim() : null;
 }
 
 function isRequest(input: RequestInfo | URL): input is Request {
@@ -347,6 +364,11 @@ export async function customFetch<T = unknown>(
 
   if (responseType === "json" && !headers.has("accept")) {
     headers.set("accept", DEFAULT_JSON_ACCEPT);
+  }
+
+  // Never overwrite a version the caller set explicitly.
+  if (_appVersion && !headers.has("x-app-version")) {
+    headers.set("x-app-version", _appVersion);
   }
 
   // Attach bearer token when an auth getter is configured and no

@@ -20,11 +20,29 @@ const JANELA_MS = 5 * 60 * 1000;
 const ultimoToque = new Map<string, number>();
 
 /**
- * Desliga o registro nesta instância quando a tabela não existe (a migração
- * 0022 não rodou). Sem isso, toda chamada da API pagaria uma consulta que já
- * se sabe que vai falhar — latência somada em cima de cada tela que abre.
+ * Desliga o registro nesta instância quando o esquema não está lá: tabela
+ * ausente (`42P01`, migração 0022 não rodou) ou coluna ausente (`42703`,
+ * `app_version` não rodou). Sem isso, toda chamada da API pagaria uma consulta
+ * que já se sabe que vai falhar — latência somada em cima de cada tela.
+ *
+ * As duas condições existem porque o código sobe antes do SQL ser rodado à
+ * mão no Supabase: a ordem não pode decidir se o sistema fica lento.
  */
+const ERROS_DE_ESQUEMA = new Set(["42P01", "42703"]);
 let desligado = false;
+
+/**
+ * A versão vem de um cabeçalho, ou seja: de fora. O valor legítimo é um commit
+ * curto ou `"dev"`, então aceitamos só esse formato e descartamos o resto em
+ * vez de guardar o que o cliente mandar. Isso é gravado e depois exibido ao
+ * gestor — dado de fora que vira texto na tela se aceita com limite, não na
+ * confiança de que vai vir bem formado.
+ */
+function versaoLimpa(v: string | undefined): string | null {
+  if (!v) return null;
+  const s = v.trim();
+  return /^[A-Za-z0-9._-]{1,40}$/.test(s) ? s : null;
+}
 
 /** Impede que a instância acumule sessões antigas indefinidamente. */
 function limparCache(agora: number) {
@@ -39,8 +57,9 @@ export async function registrarAcesso(params: {
   email: string;
   sessionId: string;
   userAgent?: string;
+  appVersion?: string;
 }): Promise<void> {
-  const { userId, email, sessionId, userAgent } = params;
+  const { userId, email, sessionId, userAgent, appVersion } = params;
   if (!sessionId || desligado) return;
 
   const agora = Date.now();
@@ -60,10 +79,16 @@ export async function registrarAcesso(params: {
         // Guardamos só o começo: o suficiente para distinguir celular de
         // computador, sem virar um arquivo de impressão digital do aparelho.
         userAgent: userAgent ? userAgent.slice(0, 200) : null,
+        appVersion: versaoLimpa(appVersion),
       })
       .onConflictDoUpdate({
         target: accessLogTable.clerkSessionId,
-        set: { lastSeenAt: sql`now()` },
+        // A versão entra no mesmo UPDATE do lastSeenAt: é a mesma informação
+        // ("esta sessão apareceu agora, rodando este código") e herda a trava
+        // dos 5 minutos de graça. A pessoa pode recarregar e passar a rodar
+        // código novo sem trocar de sessão do Clerk, então o valor precisa
+        // acompanhar — não basta gravar na inserção.
+        set: { lastSeenAt: sql`now()`, appVersion: versaoLimpa(appVersion) },
         setWhere: sql`${accessLogTable.lastSeenAt} < now() - interval '5 minutes'`,
       });
   } catch (err: unknown) {
@@ -74,6 +99,7 @@ export async function registrarAcesso(params: {
     // tentar de novo, e num erro que se repete isso vira uma consulta perdida
     // em cada chamada da API — o sistema inteiro fica lento. Perder um toque
     // do log custa menos do que atrasar todas as telas.
-    if ((err as { code?: string })?.code === "42P01") desligado = true;
+    const code = (err as { code?: string })?.code;
+    if (code !== undefined && ERROS_DE_ESQUEMA.has(code)) desligado = true;
   }
 }

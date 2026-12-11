@@ -3537,7 +3537,7 @@ components:
 
     AccessSummary:
       type: object
-      required: [userId, email, nome, role, contaCriadaEm, entradas, ultimoAcesso, primeiroAcesso, ultimoDispositivo]
+      required: [userId, email, nome, role, contaCriadaEm, entradas, ultimoAcesso, primeiroAcesso, ultimoDispositivo, ultimaVersao]
       properties:
         userId:
           type: integer
@@ -3560,10 +3560,17 @@ components:
           type: ["string", "null"]
         ultimoDispositivo:
           type: ["string", "null"]
+        ultimaVersao:
+          type: ["string", "null"]
+          description: >-
+            Commit curto do código que a aba desta pessoa estava rodando na
+            última chamada. Nulo = aba anterior a 11/12/2026, que não informa
+            versão — ou seja, código antigo. Serve para separar bug real de
+            aba aberta há dias.
 
     AccessEntry:
       type: object
-      required: [id, userId, email, nome, role, entrou, ultimaAtividade, dispositivo]
+      required: [id, userId, email, nome, role, entrou, ultimaAtividade, dispositivo, versao]
       properties:
         id:
           type: integer
@@ -3583,6 +3590,9 @@ components:
           description: Última vez que essa mesma sessão apareceu numa chamada da API.
         dispositivo:
           type: ["string", "null"]
+        versao:
+          type: ["string", "null"]
+          description: Commit curto do código que essa sessão estava rodando. Nulo = aba que não informa versão.
 
     Invite:
       type: object

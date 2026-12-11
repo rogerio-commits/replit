@@ -423,8 +423,26 @@ carregou, não o que o servidor serve agora. Sem isso, todo relato de bug é
 indistinguível de aba velha: agora dá para pedir o número e comparar com o
 commit no ar.
 
+**A versão de cada pessoa na tela de acessos** (`/acessos`), para não depender
+de perguntar. `setAppVersion()` no `custom-fetch` manda `x-app-version` em toda
+chamada da API; o `requireAuth` repassa e o `registrarAcesso` grava em
+`access_log.app_version` (coluna NOVA — ver migrações). A coluna acompanha o
+`lastSeenAt` no mesmo UPDATE: a pessoa pode recarregar e passar a rodar código
+novo sem trocar de sessão do Clerk.
+
+O cabeçalho vem de fora, então é filtrado (`versaoLimpa`: só `[A-Za-z0-9._-]`
+até 40 chars) antes de ser gravado e exibido. **Nulo é o caso mais
+informativo**: aba de antes de 11/12/2026 não manda o cabeçalho, e não saber já
+é a resposta — código antigo. A tag compara com a versão da aba do gestor e diz
+"igual à sua", não "a mais nova", porque é só isso que a tela sabe afirmar.
+
+`registrarAcesso` agora também desliga em `42703` (coluna ausente), não só em
+`42P01`: o código sobe antes do SQL rodar à mão, e a ordem não pode fazer toda
+chamada da API pagar uma consulta que já se sabe que vai falhar. **A tela
+`/acessos` em si precisa do SQL rodado** — ela seleciona a coluna.
+
 ## Migrações já aplicadas no Supabase
-`metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
+`metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **`access_log.app_version` (2026-12-11)** · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
 ### Exclusão de projeto/tarefa depende de ON DELETE CASCADE
 Excluir é um `DELETE` direto na tabela — não há limpeza de filhos no código, de

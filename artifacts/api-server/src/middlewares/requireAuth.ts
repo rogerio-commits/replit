@@ -83,6 +83,9 @@ export async function requireAuth(
     email: user.email,
     sessionId: auth.sessionId ?? "",
     userAgent: req.headers["user-agent"],
+    // Ausente = aba de antes de 11/12/2026, que não manda este cabeçalho.
+    // Essa ausência é informação: significa código antigo rodando.
+    appVersion: typeof req.headers["x-app-version"] === "string" ? req.headers["x-app-version"] : undefined,
   });
 
   next();

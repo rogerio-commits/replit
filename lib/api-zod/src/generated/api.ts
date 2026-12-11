@@ -2170,7 +2170,8 @@ export const ListAccessSummaryResponseItem = zod.object({
   "entradas": zod.number().describe('Quantas sessões distintas essa conta abriu desde que o log existe.'),
   "ultimoAcesso": zod.string().nullable().describe('Última vez que a pessoa apareceu no sistema. Nulo = nunca entrou.'),
   "primeiroAcesso": zod.string().nullable(),
-  "ultimoDispositivo": zod.string().nullable()
+  "ultimoDispositivo": zod.string().nullable(),
+  "ultimaVersao": zod.string().nullable().describe('Commit curto do código que a aba desta pessoa estava rodando na última chamada. Nulo = aba anterior a 11\/12\/2026, que não informa versão — ou seja, código antigo. Serve para separar bug real de aba aberta há dias.')
 })
 export const ListAccessSummaryResponse = zod.array(ListAccessSummaryResponseItem)
 
@@ -2193,7 +2194,8 @@ export const ListAccessEntriesResponseItem = zod.object({
   "role": zod.enum(['gestor', 'executor', 'observador', 'gestor_obras', 'projetista_gestor']),
   "entrou": zod.string().describe('Quando a sessão começou.'),
   "ultimaAtividade": zod.string().describe('Última vez que essa mesma sessão apareceu numa chamada da API.'),
-  "dispositivo": zod.string().nullable()
+  "dispositivo": zod.string().nullable(),
+  "versao": zod.string().nullable().describe('Commit curto do código que essa sessão estava rodando. Nulo = aba que não informa versão.')
 })
 export const ListAccessEntriesResponse = zod.array(ListAccessEntriesResponseItem)
 

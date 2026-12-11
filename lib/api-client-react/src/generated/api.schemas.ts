@@ -813,6 +813,11 @@ export interface AccessSummary {
   primeiroAcesso: string | null;
   /** @nullable */
   ultimoDispositivo: string | null;
+  /**
+     * Commit curto do código que a aba desta pessoa estava rodando na última chamada. Nulo = aba anterior a 11/12/2026, que não informa versão — ou seja, código antigo. Serve para separar bug real de aba aberta há dias.
+     * @nullable
+     */
+  ultimaVersao: string | null;
 }
 
 export interface AccessEntry {
@@ -828,6 +833,11 @@ export interface AccessEntry {
   ultimaAtividade: string;
   /** @nullable */
   dispositivo: string | null;
+  /**
+     * Commit curto do código que essa sessão estava rodando. Nulo = aba que não informa versão.
+     * @nullable
+     */
+  versao: string | null;
 }
 
 export interface Invite {

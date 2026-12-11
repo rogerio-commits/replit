@@ -44,6 +44,9 @@ router.get("/access-log/summary", requireGestor, async (_req, res) => {
       // O dispositivo da sessão mais recente, sem precisar de uma segunda ida
       // ao banco: ordena dentro do próprio agregado e pega o primeiro.
       ultimoDispositivo: sql<string | null>`(array_agg(${accessLogTable.userAgent} order by ${accessLogTable.lastSeenAt} desc))[1]`,
+      // Mesma técnica do dispositivo: a versão da sessão mais recente. É a
+      // resposta para "essa pessoa já está rodando a correção?".
+      ultimaVersao: sql<string | null>`(array_agg(${accessLogTable.appVersion} order by ${accessLogTable.lastSeenAt} desc))[1]`,
     })
     .from(usersTable)
     .leftJoin(membersTable, sql`lower(${membersTable.email}) = lower(${usersTable.email})`)
@@ -62,6 +65,7 @@ router.get("/access-log/summary", requireGestor, async (_req, res) => {
       ultimoAcesso: iso(r.ultimoAcesso),
       primeiroAcesso: iso(r.primeiroAcesso),
       ultimoDispositivo: rotularDispositivo(r.ultimoDispositivo ?? null),
+      ultimaVersao: r.ultimaVersao ?? null,
     })),
   );
 });
@@ -82,6 +86,7 @@ router.get("/access-log", requireGestor, async (req, res) => {
       entrou: accessLogTable.startedAt,
       ultimaAtividade: accessLogTable.lastSeenAt,
       userAgent: accessLogTable.userAgent,
+      versao: accessLogTable.appVersion,
       role: usersTable.role,
       nome: membersTable.name,
     })
@@ -102,6 +107,7 @@ router.get("/access-log", requireGestor, async (req, res) => {
       entrou: r.entrou.toISOString(),
       ultimaAtividade: r.ultimaAtividade.toISOString(),
       dispositivo: rotularDispositivo(r.userAgent),
+      versao: r.versao ?? null,
     })),
   );
 });

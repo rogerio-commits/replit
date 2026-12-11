@@ -20,6 +20,16 @@ export const accessLogTable = pgTable("access_log", {
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
   userAgent: text("user_agent"),
+  /**
+   * Commit curto do bundle que a aba estava rodando na última chamada desta
+   * sessão (cabeçalho `x-app-version`). Nulo quando a aba é anterior a
+   * 11/12/2026 e não informa versão — que é, em si, a resposta: código antigo.
+   *
+   * Existe para separar bug real de aba aberta há dias. Sem isso, "o sistema
+   * ainda está com o bug" e "a aba ainda está com o bug" são indistinguíveis,
+   * e o gestor fica refazendo correção que já está no ar.
+   */
+  appVersion: text("app_version"),
 });
 
 export type AccessLogEntry = typeof accessLogTable.$inferSelect;
