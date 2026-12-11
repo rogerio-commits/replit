@@ -15,6 +15,7 @@ import { shadcn } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
+import { AvisoNovaVersao } from "@/components/aviso-nova-versao";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
@@ -309,6 +310,9 @@ function ProtectedRoutes() {
   return (
     <>
       <Show when="signed-in">
+        {/* Dentro do "signed-in": não faz sentido oferecer atualização para
+            quem está na tela de entrada, que já vai carregar o código novo. */}
+        <AvisoNovaVersao />
         <Layout>
           <RoleGate>
           <ErroDePagina>

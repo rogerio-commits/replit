@@ -67,6 +67,20 @@ async function main() {
   // Estáticos: tudo que o Vite gerou vai para a raiz do domínio.
   await cp(STATIC_SRC, path.join(OUTPUT_DIR, "static"), { recursive: true });
 
+  // Carimbo da versão publicada. O navegador do usuário busca este arquivo de
+  // tempos em tempos para descobrir que subiu código novo — sem ele, uma aba
+  // aberta desde cedo roda o código de ontem o dia inteiro, por mais correto
+  // que esteja o cabeçalho de cache (ela simplesmente não faz nenhum pedido).
+  //
+  // Fica FORA de /assets de propósito: lá o cabeçalho é `immutable`, e um
+  // arquivo de versão guardado para sempre não serviria para nada.
+  const versao =
+    process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? String(Date.now());
+  await writeFile(
+    path.join(OUTPUT_DIR, "static", "version.json"),
+    JSON.stringify({ build: versao, em: new Date().toISOString() }) + "\n",
+  );
+
   // Função: o bundle autocontido do Express, mais o sourcemap para que os
   // stack traces em produção apontem para o código original.
   await cp(SERVERLESS_SRC, FUNC_DIR, { recursive: true });
@@ -110,6 +124,13 @@ async function main() {
           {
             src: "/assets/(.*)",
             headers: { "cache-control": "public, max-age=31536000, immutable" },
+            continue: true,
+          },
+          // O carimbo de versão nunca pode vir de cache: é exatamente ele que
+          // responde "mudou?". Guardado, responderia sempre "não".
+          {
+            src: "/version.json",
+            headers: { "cache-control": "no-store, max-age=0" },
             continue: true,
           },
           // Arquivos estáticos existentes são servidos diretamente.

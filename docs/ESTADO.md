@@ -376,6 +376,35 @@ No fundo escuro ele continua necessário, senão a letra incha.
 Conferido antes/depois lado a lado, com os dois CSS compilados e marcação real
 da aplicação, nos dois temas.
 
+### Aba aberta não via código novo — 2026-12-11
+Relato: profissionais seguiam reportando bugs já corrigidos.
+
+**O cache não era o problema.** Conferido em produção: o `index.html` vem com
+`max-age=0, must-revalidate` e os arquivos de `/assets` com `immutable` e hash
+no nome — exatamente o certo. Não há service worker. Forçar o cache mais
+ainda não mudaria nada.
+
+A causa é que **a aba não faz pedido nenhum**. Numa ferramenta de trabalho a
+pessoa abre de manhã e não recarrega mais; a SPA roda o código de ontem até
+alguém fechar o navegador. Nenhum cabeçalho alcança uma aba que não pergunta.
+
+Solução: `version.json` escrito a cada build (fora de `/assets`, com
+`no-store`), e `useNovaVersao` conferindo a cada 5 min e ao voltar o foco da
+aba. A versão **não é embutida no bundle** de propósito — a referência é a
+primeira leitura desta aba, então não há nada para manter em sincronia.
+
+Dois caminhos de atualização: faixa não-dispensável com botão (aviso que se
+fecha é aviso que se ignora), e recarregamento automático **na troca de
+página** — momento seguro, porque a pessoa já está saindo de onde estava. Esse
+segundo caminho é o que pega quem nunca repara no aviso.
+
+Defeito pego na revisão antes de subir: o efeito dependia de `temNovaVersao`,
+então recarregava no instante da detecção e podia derrubar formulário pela
+metade. Passou a depender só de `location`, lendo o pendente de uma ref.
+
+Testado com o mecanismo rodando no navegador: linha de base sem falso
+positivo, troca do `version.json` simulando deploy, detecção e faixa.
+
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
