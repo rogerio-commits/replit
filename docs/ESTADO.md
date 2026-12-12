@@ -287,6 +287,23 @@ trabalha, a linha tem de ser apagada, senão todo prazo alonga um dia.
 
 O recesso é o item de maior peso: a virada 2026/27 move o prazo de 90 úteis em
 **21 dias** (de 15/04 para 06/05 para um marco zero em 10/12/2026). As datas no
+**Fábrica em Tietê/SP (informado 12/12/2026).** O calendário não tinha
+**nenhum feriado móvel** — faltavam Sexta-feira Santa, Carnaval e Corpus
+Christi nos quatro anos. Somados aos estaduais e municipais que também
+faltavam, eram **22 dias úteis** fora do calendário. Feriado que falta sempre
+ADIANTA a data prometida, nunca atrasa: erro silencioso e sempre a favor do
+erro. Entraram no `feriados.sql` os que não têm o que decidir (10 dias úteis):
+Sexta-feira Santa, 09/07 (Revolução Constitucionalista, SP) e 08/03
+(aniversário de Tietê, Lei Municipal 2.688/2002 — fonte: anexo do TRT-15 e
+calendário da prefeitura). Datas móveis pelo algoritmo gregoriano, conferidas
+contra as Páscoas de 2026–2029.
+
+Fora, por decisão pendente: **Carnaval e Corpus Christi** (12 dias úteis) são
+ponto facultativo, não feriado obrigatório — depende de a fábrica parar, e
+ficam comentados no arquivo. E o **segundo feriado religioso municipal** de
+Tietê, cuja data diverge entre fontes (15/08, 15/04, 16/06): não entra até o
+RH confirmar.
+
 **Prazo avisa quando não é confiável (2026-12-12).** O erro do recesso ficou
 dias em pé porque **uma data é um número sozinho**: ela não tem como dizer que
 foi calculada sobre chute. Agora `prazoEntregaAviso` vem junto do

@@ -92,12 +92,66 @@ WHERE NOT EXISTS (
   SELECT 1 FROM feriados f WHERE f.tipo = 'recesso' AND f.inicio = v.inicio::date
 );
 
--- ── Feriados municipais e estaduais ─────────────────────────────────────────
--- Faltam, e eu não tenho como saber quais são. Param a produção igual aos
--- nacionais (aniversário da cidade, padroeiro, data estadual). Modelo:
+-- ── Feriados móveis, estaduais e municipais ─────────────────────────────────
+-- A fábrica fica em TIETÊ/SP (informado pelo gestor em 12/12/2026).
 --
--- INSERT INTO feriados (inicio, fim, descricao, tipo) VALUES
---   ('2027-07-09', '2027-07-09', 'Revolução Constitucionalista (SP)', 'local');
+-- Estes faltavam inteiros e param a produção igual aos nacionais fixos. Dez
+-- dias úteis a menos no calendário de 2026–2029 — e feriado que falta sempre
+-- ADIANTA a data prometida, nunca atrasa. Erro silencioso e a favor do erro.
+--
+-- Sexta-feira Santa é móvel: Páscoa menos 2. As datas abaixo vieram do
+-- algoritmo gregoriano e foram conferidas contra as Páscoas conhecidas de
+-- 2026–2029 (05/04, 28/03, 16/04, 01/04).
+--
+-- 09/07 é estadual (Revolução Constitucionalista). 08/03 é o aniversário de
+-- Tietê, pela Lei Municipal 2.688/2002 — fonte: anexo de feriados municipais
+-- do TRT-15 e calendário oficial da prefeitura, que citam a mesma lei.
+--
+-- AINDA FALTA: Tietê tem um segundo feriado religioso municipal pela mesma
+-- lei, e as fontes divergem sobre a data (15/08, 15/04 e 16/06 aparecem em
+-- listas diferentes). Não entra aqui enquanto não for confirmado no RH —
+-- chutar data aqui é exatamente o erro que o recesso causou.
+
+INSERT INTO feriados (inicio, fim, descricao, tipo)
+SELECT v.inicio::date, v.inicio::date, v.descricao, v.tipo
+FROM (VALUES
+  -- Sexta-feira Santa (nacional, móvel)
+  ('2026-04-03', 'Sexta-feira Santa', 'nacional'),
+  ('2027-03-26', 'Sexta-feira Santa', 'nacional'),
+  ('2028-04-14', 'Sexta-feira Santa', 'nacional'),
+  ('2029-03-30', 'Sexta-feira Santa', 'nacional'),
+  -- Estadual de São Paulo
+  ('2026-07-09', 'Revolução Constitucionalista (SP)', 'local'),
+  ('2027-07-09', 'Revolução Constitucionalista (SP)', 'local'),
+  ('2028-07-09', 'Revolução Constitucionalista (SP)', 'local'),
+  ('2029-07-09', 'Revolução Constitucionalista (SP)', 'local'),
+  -- Municipal de Tietê (Lei 2.688/2002)
+  ('2026-03-08', 'Aniversário de Tietê', 'local'),
+  ('2027-03-08', 'Aniversário de Tietê', 'local'),
+  ('2028-03-08', 'Aniversário de Tietê', 'local'),
+  ('2029-03-08', 'Aniversário de Tietê', 'local')
+) AS v(inicio, descricao, tipo)
+WHERE NOT EXISTS (
+  SELECT 1 FROM feriados f WHERE f.inicio = v.inicio::date AND f.descricao = v.descricao
+);
+
+-- ── Carnaval e Corpus Christi ───────────────────────────────────────────────
+-- NÃO entram automaticamente: não são feriado nacional obrigatório, são ponto
+-- facultativo. A maioria das fábricas de SP para, mas isso é decisão desta
+-- fábrica, não minha — e são 12 dias úteis, mais que todos os de cima juntos.
+-- Descomente o bloco se a fábrica para nessas datas.
+--
+-- INSERT INTO feriados (inicio, fim, descricao, tipo)
+-- SELECT v.inicio::date, v.inicio::date, v.descricao, 'local'
+-- FROM (VALUES
+--   ('2026-02-16','Carnaval'),('2026-02-17','Carnaval'),('2026-06-04','Corpus Christi'),
+--   ('2027-02-08','Carnaval'),('2027-02-09','Carnaval'),('2027-05-27','Corpus Christi'),
+--   ('2028-02-28','Carnaval'),('2028-02-29','Carnaval'),('2028-06-15','Corpus Christi'),
+--   ('2029-02-12','Carnaval'),('2029-02-13','Carnaval'),('2029-05-31','Corpus Christi')
+-- ) AS v(inicio, descricao)
+-- WHERE NOT EXISTS (
+--   SELECT 1 FROM feriados f WHERE f.inicio = v.inicio::date AND f.descricao = v.descricao
+-- );
 
 -- ── Conferência ─────────────────────────────────────────────────────────────
 -- Rode depois para ver o que entrou. O que cai em fim de semana não afeta
