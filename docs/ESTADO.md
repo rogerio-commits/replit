@@ -287,6 +287,10 @@ trabalha, a linha tem de ser apagada, senão todo prazo alonga um dia.
 
 O recesso é o item de maior peso: a virada 2026/27 move o prazo de 90 úteis em
 **21 dias** (de 15/04 para 06/05 para um marco zero em 10/12/2026). As datas no
+**Recesso 2026/27 confirmado em 12/12/2026: 21/12 a 10/01 (inclusivo), volta
+11/01.** Meu chute terminava em 04/01 — quatro dias úteis a menos (05 a 08/01),
+o que adiantava em ~6 dias de calendário o prazo de todo projeto cujo prazo caía
+de 05/01 em diante. O de 2027/28 segue chute. As datas do restante do
 arquivo são chute, e a descrição diz "(CONFIRMAR)" de propósito — rodar sem
 ajustar deixa o erro visível na tabela em vez de escondido dentro de um prazo.
 

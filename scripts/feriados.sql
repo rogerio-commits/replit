@@ -65,16 +65,32 @@ WHERE NOT EXISTS (
 );
 
 -- ── Recesso coletivo da fábrica ─────────────────────────────────────────────
--- TROQUE AS DATAS. As de baixo são chute meu, e o "(CONFIRMAR)" na descrição
--- está ali de propósito: se você rodar sem ajustar, o erro fica visível na
--- tabela em vez de escondido dentro de um prazo.
---
--- Este é o item de maior impacto do arquivo: duas semanas paradas em dezembro
+-- Este é o item de maior impacto do arquivo: as semanas paradas em dezembro
 -- deslocam o prazo de todo projeto que atravessa a virada do ano.
+--
+-- `fim` é INCLUSIVO: 2027-01-10 é dia parado, e a volta é 2027-01-11.
+--
+-- 2026/27 CONFIRMADO pelo gestor em 12/12/2026: 21/12 (segunda) a 10/01
+-- (domingo), três semanas. Meu chute anterior terminava em 04/01 — quatro dias
+-- úteis a menos, o que empurrava para trás o prazo de todo projeto cujo prazo
+-- caía de 05/01 em diante.
+--
+-- 2027/28 ainda é CHUTE. O "(CONFIRMAR)" na descrição está ali de propósito:
+-- o erro fica visível na tabela em vez de escondido dentro de um prazo.
 
-INSERT INTO feriados (inicio, fim, descricao, tipo) VALUES
-  ('2026-12-21', '2027-01-04', 'Recesso coletivo (CONFIRMAR)', 'recesso'),
-  ('2027-12-20', '2028-01-03', 'Recesso coletivo (CONFIRMAR)', 'recesso');
+INSERT INTO feriados (inicio, fim, descricao, tipo)
+SELECT v.inicio::date, v.fim::date, v.descricao, v.tipo
+FROM (VALUES
+  ('2026-12-21', '2027-01-10', 'Recesso coletivo', 'recesso'),
+  ('2027-12-20', '2028-01-03', 'Recesso coletivo (CONFIRMAR)', 'recesso')
+) AS v(inicio, fim, descricao, tipo)
+-- Sem esta trava, rodar o arquivo duas vezes duplicava o recesso. Não mudava a
+-- conta (os mesmos dias entram num Set), mas duplicava a linha na tela de
+-- calendário — e um recesso aparecendo duas vezes faz qualquer um desconfiar
+-- do número que está do lado.
+WHERE NOT EXISTS (
+  SELECT 1 FROM feriados f WHERE f.tipo = 'recesso' AND f.inicio = v.inicio::date
+);
 
 -- ── Feriados municipais e estaduais ─────────────────────────────────────────
 -- Faltam, e eu não tenho como saber quais são. Param a produção igual aos
