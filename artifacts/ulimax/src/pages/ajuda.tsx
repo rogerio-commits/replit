@@ -647,13 +647,13 @@ const sections: Section[] = [
             <li>Barras com listras diagonais → <Strong>Assistência Técnica</Strong></li>
             <li>Barras em cinza desbotado → evento <Strong>passado</Strong> (já encerrado)</li>
             <li>Linha vertical laranja → dia de <Strong>hoje</Strong></li>
-            <li>Fundo colorido na célula → <Strong>feriado nacional</Strong> brasileiro</li>
+            <li>Fundo colorido na célula → <Strong>feriado ou recesso</Strong>, com o nome do dia</li>
           </ul>
           <p className="text-sm text-muted-foreground mt-2">
-            A marcação roxa aqui cobre só os <Strong>feriados nacionais</Strong>. O cálculo do prazo contratual
-            usa um calendário mais completo — que inclui também o feriado estadual de São Paulo, o municipal de
-            Tietê e o recesso coletivo. Ou seja: pode haver dia parado para a fábrica que esta tela não pinta.
-            Para o que vale no prazo, veja a faixa <Strong>Prazo contratual</Strong> dentro do projeto.
+            A marcação roxa usa <Strong>exatamente o mesmo calendário</Strong> que calcula o prazo contratual:
+            feriados nacionais, o estadual de São Paulo, o municipal de Tietê e o recesso coletivo de fim de ano
+            — que aparece como três semanas seguidas marcadas. Se um dia está roxo aqui, ele não conta como dia
+            útil no prazo; e vice-versa.
           </p>
         </Subsection>
         <Subsection title="Criar um evento">

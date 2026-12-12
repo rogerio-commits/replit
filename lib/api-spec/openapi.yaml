@@ -2236,6 +2236,27 @@ paths:
         "403":
           description: Forbidden
 
+  /feriados:
+    get:
+      operationId: listFeriados
+      tags: [feriados]
+      summary: Calendário de dias parados — feriados, data estadual, municipal e recesso coletivo
+      description: >-
+        Fonte única do que é "dia em que a fábrica não trabalha". A mesma tabela
+        que o servidor usa para calcular o prazo contratual, para que a tela de
+        Calendário não mantenha uma lista própria e divergente. Devolve as
+        linhas, não os dias expandidos — o recesso é um período só e precisa do
+        nome em cada dia.
+      responses:
+        "200":
+          description: Linhas do calendário, da mais antiga para a mais recente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Feriado"
+
   /notifications:
     get:
       operationId: listNotifications
@@ -3572,6 +3593,22 @@ components:
             versão — ou seja, código antigo. Serve para separar bug real de
             aba aberta há dias.
 
+    Feriado:
+      type: object
+      required: [inicio, fim, descricao, tipo]
+      properties:
+        inicio:
+          type: string
+          description: Primeiro dia parado, AAAA-MM-DD.
+        fim:
+          type: string
+          description: Último dia parado, AAAA-MM-DD. INCLUSIVO — num feriado de um dia só é igual ao início; num recesso é o último dia antes da volta.
+        descricao:
+          type: string
+          description: Nome que aparece na tela. Um sufixo "(CONFIRMAR)" significa data ainda não confirmada.
+        tipo:
+          type: string
+          description: nacional, local (estadual ou municipal) ou recesso. É rótulo de tela — a conta trata todos igual, como dia não trabalhado.
     AccessEntry:
       type: object
       required: [id, userId, email, nome, role, entrou, ultimaAtividade, dispositivo, versao]

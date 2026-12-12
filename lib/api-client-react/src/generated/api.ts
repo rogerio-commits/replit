@@ -52,6 +52,7 @@ import type {
   CustomFieldValue,
   CustomFieldValueInput,
   DashboardSummary,
+  Feriado,
   HealthStatus,
   InstallDefaultTemplateResult,
   InstallationEvent,
@@ -8143,6 +8144,84 @@ export function useListAccessEntries<TData = Awaited<ReturnType<typeof listAcces
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListAccessEntriesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListFeriadosUrl = () => {
+
+
+
+
+  return `/api/feriados`
+}
+
+/**
+ * Fonte única do que é "dia em que a fábrica não trabalha". A mesma tabela que o servidor usa para calcular o prazo contratual, para que a tela de Calendário não mantenha uma lista própria e divergente. Devolve as linhas, não os dias expandidos — o recesso é um período só e precisa do nome em cada dia.
+ * @summary Calendário de dias parados — feriados, data estadual, municipal e recesso coletivo
+ */
+export const listFeriados = async ( options?: RequestInit): Promise<Feriado[]> => {
+
+  return customFetch<Feriado[]>(getListFeriadosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFeriadosQueryKey = () => {
+    return [
+    `/api/feriados`
+    ] as const;
+    }
+
+
+export const getListFeriadosQueryOptions = <TData = Awaited<ReturnType<typeof listFeriados>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFeriados>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFeriadosQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFeriados>>> = ({ signal }) => listFeriados({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFeriados>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFeriadosQueryResult = NonNullable<Awaited<ReturnType<typeof listFeriados>>>
+export type ListFeriadosQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Calendário de dias parados — feriados, data estadual, municipal e recesso coletivo
+ */
+
+export function useListFeriados<TData = Awaited<ReturnType<typeof listFeriados>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFeriados>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFeriadosQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

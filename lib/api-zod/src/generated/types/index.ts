@@ -67,6 +67,7 @@ export * from './dashboardSummary';
 export * from './dashboardSummaryProjectsByStatus';
 export * from './dashboardSummaryTasksByPriority';
 export * from './dashboardSummaryTasksByStatus';
+export * from './feriado';
 export * from './healthStatus';
 export * from './installationEvent';
 export * from './installationEventInput';

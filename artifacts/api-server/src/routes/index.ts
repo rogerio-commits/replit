@@ -31,6 +31,7 @@ import milestonesRouter from "./milestones";
 import burndownRouter from "./burndown";
 import chaseRouter from "./chase";
 import accessLogRouter from "./access-log";
+import feriadosRouter from "./feriados";
 
 const router: IRouter = Router();
 
@@ -43,6 +44,7 @@ router.use(cronRouter);
 router.use(requireAuth);
 
 router.use(projectsRouter);
+router.use(feriadosRouter);
 router.use(tasksRouter);
 router.use(membersRouter);
 router.use(dashboardRouter);

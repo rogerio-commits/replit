@@ -825,6 +825,17 @@ export interface AccessSummary {
   ultimaVersao: string | null;
 }
 
+export interface Feriado {
+  /** Primeiro dia parado, AAAA-MM-DD. */
+  inicio: string;
+  /** Último dia parado, AAAA-MM-DD. INCLUSIVO — num feriado de um dia só é igual ao início; num recesso é o último dia antes da volta. */
+  fim: string;
+  /** Nome que aparece na tela. Um sufixo "(CONFIRMAR)" significa data ainda não confirmada. */
+  descricao: string;
+  /** nacional, local (estadual ou municipal) ou recesso. É rótulo de tela — a conta trata todos igual, como dia não trabalhado. */
+  tipo: string;
+}
+
 export interface AccessEntry {
   id: number;
   userId: number;

@@ -2207,6 +2207,19 @@ export const ListAccessEntriesResponse = zod.array(ListAccessEntriesResponseItem
 
 
 /**
+ * Fonte única do que é "dia em que a fábrica não trabalha". A mesma tabela que o servidor usa para calcular o prazo contratual, para que a tela de Calendário não mantenha uma lista própria e divergente. Devolve as linhas, não os dias expandidos — o recesso é um período só e precisa do nome em cada dia.
+ * @summary Calendário de dias parados — feriados, data estadual, municipal e recesso coletivo
+ */
+export const ListFeriadosResponseItem = zod.object({
+  "inicio": zod.string().describe('Primeiro dia parado, AAAA-MM-DD.'),
+  "fim": zod.string().describe('Último dia parado, AAAA-MM-DD. INCLUSIVO — num feriado de um dia só é igual ao início; num recesso é o último dia antes da volta.'),
+  "descricao": zod.string().describe('Nome que aparece na tela. Um sufixo \"(CONFIRMAR)\" significa data ainda não confirmada.'),
+  "tipo": zod.string().describe('nacional, local (estadual ou municipal) ou recesso. É rótulo de tela — a conta trata todos igual, como dia não trabalhado.')
+})
+export const ListFeriadosResponse = zod.array(ListFeriadosResponseItem)
+
+
+/**
  * @summary List notifications for the current user
  */
 export const ListNotificationsResponseItem = zod.object({
