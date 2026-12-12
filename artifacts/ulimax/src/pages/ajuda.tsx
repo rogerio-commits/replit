@@ -226,7 +226,7 @@ const sections: Section[] = [
           <p className="text-sm text-muted-foreground mt-2">Arquivar não exclui nada — tarefas, datas e histórico ficam preservados.</p>
         </Subsection>
         <Subsection title="Excluir um projeto">
-          <p className="text-sm text-muted-foreground">A exclusão é permanente e irreversível. Por segurança, o sistema exige que você <Strong>digite o nome exato do projeto</Strong> antes de confirmar. Somente gestores podem excluir projetos.</p>
+          <p className="text-sm text-muted-foreground">A exclusão é permanente e irreversível. Por segurança, o sistema pede que você <Strong>digite o nome do projeto</Strong> antes de confirmar. <Strong>Maiúsculas e espaços não importam</Strong> — "  residência alphaville " é aceito para <em>Residência Alphaville</em>. <Strong>Acentos importam</Strong>, de propósito: numa ação irreversível é melhor exigir o nome certo. Se o que você digitou ainda não confere, aparece um aviso dizendo isso, em vez de o botão simplesmente ficar cinza.</p>
         </Subsection>
         <Subsection title="Criar projeto a partir de um template">
           <p className="text-sm text-muted-foreground">Acesse <Strong>Templates</Strong> no menu lateral, selecione o template desejado e clique em <Strong>Usar Template</Strong>. Informe o nome do projeto e a data de início — as tarefas do template são criadas automaticamente com os prazos calculados.</p>
@@ -258,6 +258,61 @@ const sections: Section[] = [
           />
         </Subsection>
         <Tip>Clique no nome de um projeto para ver seu detalhe completo com estatísticas, tarefas vinculadas e o botão <Strong>Relatório</Strong>.</Tip>
+      </div>
+    ),
+  },
+  {
+    id: "prazo-contratual",
+    title: "Prazo contratual",
+    icon: Clock,
+    isNew: true,
+    content: (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          O contrato promete a entrega em <Strong>dias úteis</Strong>, não em dias de calendário. Esta seção
+          explica de onde sai a data que aparece na faixa <Strong>Prazo contratual</Strong>, dentro do projeto.
+        </p>
+        <Subsection title="O relógio só começa quando a implantação fecha">
+          <p className="text-sm text-muted-foreground">
+            O marco zero é a <Strong>data final da Implantação</Strong>. Antes disso o projeto pode ter prazo
+            contratado, mas a contagem não começou — e a faixa diz isso com todas as letras em vez de mostrar
+            uma data inventada. A contagem é <Strong>exclusiva</Strong>: o próprio dia do fechamento não conta
+            como dia 1; o primeiro dia útil seguinte conta.
+          </p>
+        </Subsection>
+        <Subsection title="O relógio para na entrega em obra">
+          <p className="text-sm text-muted-foreground">
+            O prazo conta até a <Strong>entrega em obra</Strong>, não até o fim da instalação. Instalação não
+            tem prazo contratual.
+          </p>
+        </Subsection>
+        <Subsection title="O que não conta como dia útil">
+          <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
+            <li>Sábados e domingos</li>
+            <li>Feriados <Strong>nacionais</Strong>, inclusive os móveis (Sexta-feira Santa)</li>
+            <li><Strong>9 de julho</Strong> — Revolução Constitucionalista, feriado estadual de São Paulo</li>
+            <li><Strong>8 de março</Strong> — aniversário de Tietê, onde fica a fábrica</li>
+            <li>O <Strong>recesso coletivo</Strong> de fim de ano, que são cerca de três semanas paradas</li>
+          </ul>
+          <p className="text-sm text-muted-foreground mt-2">
+            Esse calendário vive no banco, em um lugar só, e a conta é feita no servidor — de propósito. Se cada
+            tela calculasse por conta própria, o mesmo contrato teria dois prazos diferentes dependendo de onde
+            fosse olhado.
+          </p>
+        </Subsection>
+        <Subsection title="Quando a data vem com um aviso âmbar">
+          <p className="text-sm text-muted-foreground">
+            Uma data sozinha não consegue dizer que foi calculada sobre informação incompleta. Por isso, quando
+            há motivo para desconfiar dela, aparece uma linha âmbar logo abaixo explicando qual é. Os motivos
+            possíveis: o calendário está vazio, a data cai depois do último ano que o calendário cobre, ou a
+            contagem atravessa um período ainda não confirmado. Em todos eles a data tende a ser
+            <Strong> otimista</Strong> — feriado que falta sempre adianta a entrega, nunca atrasa.
+          </p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Sem nenhum aviso, a data é a melhor informação que o sistema tem.
+          </p>
+        </Subsection>
+        <Tip>Quando o projeto é entregue, a faixa troca o "faltam X dias" por um veredito — entregue dentro ou fora do prazo, e por quantos dias. É esse número que mede a empresa.</Tip>
       </div>
     ),
   },
@@ -585,6 +640,12 @@ const sections: Section[] = [
             <li>Linha vertical laranja → dia de <Strong>hoje</Strong></li>
             <li>Fundo colorido na célula → <Strong>feriado nacional</Strong> brasileiro</li>
           </ul>
+          <p className="text-sm text-muted-foreground mt-2">
+            A marcação roxa aqui cobre só os <Strong>feriados nacionais</Strong>. O cálculo do prazo contratual
+            usa um calendário mais completo — que inclui também o feriado estadual de São Paulo, o municipal de
+            Tietê e o recesso coletivo. Ou seja: pode haver dia parado para a fábrica que esta tela não pinta.
+            Para o que vale no prazo, veja a faixa <Strong>Prazo contratual</Strong> dentro do projeto.
+          </p>
         </Subsection>
         <Subsection title="Criar um evento">
           <ol className="list-decimal list-inside space-y-1 text-sm text-muted-foreground">
@@ -824,8 +885,14 @@ const sections: Section[] = [
             ["Contas nunca usadas", "Cadastro feito e pessoa nunca entrou: senha perdida, e-mail errado ou ninguém mostrou o sistema"],
             ["Último acesso (por pessoa)", "Verde = entrou hoje ou ontem · âmbar = até um mês · vermelho = mais de um mês ou nunca"],
             ["Clique na pessoa", "Abre o histórico de entradas dela, com dispositivo (celular ou computador)"],
+            ["Versão", "O código que a aba daquela pessoa está rodando. Igual à sua = ela está na mesma versão que você; diferente = aba aberta há dias, rodando código antigo"],
           ]}
         />
+        <Tip>
+          A coluna <Strong>Versão</Strong> existe para separar bug real de aba velha. Quando alguém diz
+          que um problema já corrigido continua acontecendo, é a primeira coisa a olhar: se a versão
+          dela for diferente da sua, o que falta é recarregar, não corrigir de novo.
+        </Tip>
         <Tip>
           O registro conta uma <Strong>entrada por sessão</Strong>, não por página aberta: quem entra
           e fica usando o sistema a semana toda aparece com uma entrada e o acesso avançando. Acessos
@@ -954,6 +1021,54 @@ const sections: Section[] = [
           </ul>
         </Subsection>
         <Tip>Peça para a equipe de instalação anexar uma foto ao concluir cada esquadria — o histórico da obra fica registrado sem esforço.</Tip>
+      </div>
+    ),
+  },
+  {
+    id: "quando-da-errado",
+    title: "Quando algo dá errado",
+    icon: AlertCircle,
+    isNew: true,
+    content: (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Duas coisas que valem mais que qualquer descrição de erro: saber <Strong>em que versão você está</Strong> e
+          conseguir <Strong>mandar o erro inteiro</Strong> em vez de descrevê-lo.
+        </p>
+        <Subsection title="Faixa azul: “Versão nova do sistema no ar”">
+          <p className="text-sm text-muted-foreground">
+            O sistema é uma aba que costuma ficar aberta o dia todo — e uma aba aberta continua rodando o código
+            de ontem até alguém recarregar. É por isso que um problema já corrigido pode continuar acontecendo
+            para quem não recarregou.
+          </p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Quando sobe versão nova, aparece uma faixa azul no rodapé. <Strong>Clicar em Atualizar não perde
+            nada</Strong> — você continua na mesma tela. Se você não clicar, o sistema se atualiza sozinho no
+            primeiro momento seguro: ao trocar de página, ou ao voltar para a aba, desde que não haja nada
+            digitado e nenhuma janela aberta. Ele nunca recarrega por cima de formulário pela metade.
+          </p>
+        </Subsection>
+        <Subsection title="Tela de erro: use o botão “Copiar detalhes”">
+          <p className="text-sm text-muted-foreground">
+            Se alguma coisa quebrar, aparece uma tela explicando o que houve, com dois botões. O importante é
+            <Strong> Copiar detalhes</Strong>: ele copia versão, tela, horário e a mensagem técnica do erro.
+            Cole isso na mensagem para quem for corrigir — é a diferença entre um relato investigável e
+            "está dando erro".
+          </p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Se o erro atingir só uma página, o menu continua funcionando e <Strong>clicar em outra página já
+            resolve</Strong> — não precisa recarregar. Se atingir o sistema inteiro, aí o caminho é recarregar.
+            A própria tela diz qual é o caso.
+          </p>
+        </Subsection>
+        <Subsection title="Descobrir sua versão a qualquer momento">
+          <p className="text-sm text-muted-foreground">
+            Clique no seu nome, no rodapé do menu lateral. Abaixo do e-mail aparece <Strong>versão</Strong> seguida
+            de um código curto. É o código que esta aba está rodando agora — a primeira coisa a conferir quando
+            um problema parece não ter sido corrigido.
+          </p>
+        </Subsection>
+        <Tip>Relato que já vem com versão, tela e horário costuma ser resolvido no mesmo dia. Relato sem isso começa por adivinhar em que estado o sistema estava.</Tip>
       </div>
     ),
   },
