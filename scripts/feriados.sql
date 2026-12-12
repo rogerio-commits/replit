@@ -75,14 +75,19 @@ WHERE NOT EXISTS (
 -- úteis a menos, o que empurrava para trás o prazo de todo projeto cujo prazo
 -- caía de 05/01 em diante.
 --
--- 2027/28 ainda é CHUTE. O "(CONFIRMAR)" na descrição está ali de propósito:
--- o erro fica visível na tabela em vez de escondido dentro de um prazo.
+-- 2027/28 CONFIRMADO em 12/12/2026: 20/12 (segunda) a 09/01 (domingo), volta
+-- 10/01. Mesma forma do ano anterior — segunda a domingo, 21 dias. Meu chute
+-- terminava em 03/01, quatro dias úteis a menos.
+--
+-- 2028/29 em diante NÃO existe no arquivo. Não é esquecimento: inventar a data
+-- é o erro que este bloco já causou uma vez. Quando a fábrica definir, entra
+-- aqui — e até lá nenhum projeto atravessa aquela virada.
 
 INSERT INTO feriados (inicio, fim, descricao, tipo)
 SELECT v.inicio::date, v.fim::date, v.descricao, v.tipo
 FROM (VALUES
   ('2026-12-21', '2027-01-10', 'Recesso coletivo', 'recesso'),
-  ('2027-12-20', '2028-01-03', 'Recesso coletivo (CONFIRMAR)', 'recesso')
+  ('2027-12-20', '2028-01-09', 'Recesso coletivo', 'recesso')
 ) AS v(inicio, fim, descricao, tipo)
 -- Sem esta trava, rodar o arquivo duas vezes duplicava o recesso. Não mudava a
 -- conta (os mesmos dias entram num Set), mas duplicava a linha na tela de

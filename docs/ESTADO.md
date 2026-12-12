@@ -332,7 +332,10 @@ atual atravessa). É guarda, não ruído.
 **Recesso 2026/27 confirmado em 12/12/2026: 21/12 a 10/01 (inclusivo), volta
 11/01.** Meu chute terminava em 04/01 — quatro dias úteis a menos (05 a 08/01),
 o que adiantava em ~6 dias de calendário o prazo de todo projeto cujo prazo caía
-de 05/01 em diante. O de 2027/28 segue chute. As datas do restante do
+de 05/01 em diante. **2027/28 também confirmado: 20/12 a 09/01, volta 10/01** —
+mesma forma (segunda a domingo, 21 dias); meu chute terminava em 03/01, de novo
+quatro dias úteis a menos. Com isso **não resta nenhum `(CONFIRMAR)` na tabela**.
+2028/29 em diante não existe no arquivo de propósito. As datas do restante do
 arquivo são chute, e a descrição diz "(CONFIRMAR)" de propósito — rodar sem
 ajustar deixa o erro visível na tabela em vez de escondido dentro de um prazo.
 
