@@ -8,7 +8,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { somaDiasUteis, contaDiasUteis, prazoEntrega } from "./dias-uteis-calc.ts";
+import { somaDiasUteis, contaDiasUteis, prazoEntrega, avisoDoPrazo } from "./dias-uteis-calc.ts";
 
 const SEM_FERIADO = new Set();
 
@@ -115,5 +115,90 @@ test("prazoEntrega: com os dois, conta do marco zero", () => {
   assert.equal(
     prazoEntrega({ implantacaoFinalDate: "2026-12-10", prazoDiasUteis: 90 }, SEM_FERIADO),
     "2027-04-15",
+  );
+});
+
+// ── Aviso de prazo não confiável ────────────────────────────────────────────
+// Nasceu de um erro real: o recesso 2026/27 ficou 4 dias úteis mais curto que
+// a realidade e adiantou o prazo de todo projeto que atravessava a virada,
+// sem nada na tela dizendo isso.
+
+const SAUDE_OK = { vazio: false, cobreAte: "2029-12-25", incertos: [] };
+const RECESSO_CHUTE = {
+  inicio: "2027-12-20",
+  fim: "2028-01-03",
+  descricao: "Recesso coletivo (CONFIRMAR)",
+};
+
+test("sem prazo não há aviso: ausência de data não é problema a reportar", () => {
+  assert.equal(avisoDoPrazo("2026-10-01", null, SAUDE_OK), null);
+});
+
+test("calendário saudável e prazo dentro dele: silêncio", () => {
+  assert.equal(avisoDoPrazo("2026-10-01", "2027-02-25", SAUDE_OK), null);
+});
+
+test("calendário vazio avisa, porque a data sai adiantada", () => {
+  const a = avisoDoPrazo("2026-10-01", "2027-02-25", {
+    vazio: true,
+    cobreAte: null,
+    incertos: [],
+  });
+  assert.match(a, /vazio/);
+});
+
+test("prazo além do fim do calendário avisa", () => {
+  const a = avisoDoPrazo("2029-10-01", "2030-03-01", SAUDE_OK);
+  assert.match(a, /25\/12\/2029/);
+  assert.match(a, /otimista/);
+});
+
+test("prazo exatamente no último dia coberto NÃO avisa", () => {
+  assert.equal(avisoDoPrazo("2029-06-01", "2029-12-25", SAUDE_OK), null);
+});
+
+test("contagem que atravessa período chutado avisa e diz qual", () => {
+  const a = avisoDoPrazo("2027-09-01", "2028-02-10", {
+    ...SAUDE_OK,
+    incertos: [RECESSO_CHUTE],
+  });
+  assert.match(a, /20\/12\/2027 a 03\/01\/2028/);
+  assert.match(a, /CONFIRMAR/);
+});
+
+test("período chutado INTEIRO antes da largada não avisa", () => {
+  // Projeto cuja implantação fechou depois do recesso: ele não atravessa nada.
+  assert.equal(
+    avisoDoPrazo("2028-02-01", "2028-06-01", { ...SAUDE_OK, incertos: [RECESSO_CHUTE] }),
+    null,
+  );
+});
+
+test("período chutado INTEIRO depois do prazo não avisa", () => {
+  assert.equal(
+    avisoDoPrazo("2026-10-01", "2027-02-25", { ...SAUDE_OK, incertos: [RECESSO_CHUTE] }),
+    null,
+  );
+});
+
+test("sem marco zero, só a posição do período decide", () => {
+  // Defensivo: prazo sem zero não deveria existir (prazoEntrega devolve null),
+  // mas se chegar, o aviso não pode quebrar nem sumir.
+  assert.match(
+    avisoDoPrazo(null, "2028-02-10", { ...SAUDE_OK, incertos: [RECESSO_CHUTE] }),
+    /CONFIRMAR/,
+  );
+});
+
+test("calendário vazio tem precedência sobre período chutado", () => {
+  // Sem calendário nenhum, dizer "um período está por confirmar" seria o menor
+  // dos problemas e esconderia o maior.
+  assert.match(
+    avisoDoPrazo("2027-09-01", "2028-02-10", {
+      vazio: true,
+      cobreAte: null,
+      incertos: [RECESSO_CHUTE],
+    }),
+    /vazio/,
   );
 });

@@ -25,7 +25,7 @@ import {
 import {
   Check, ChevronDown, ChevronRight, Ruler, PencilRuler, BadgeCheck,
   Factory, Truck, Wrench, ArrowRight, GripVertical, History, FileSignature,
-  PackageCheck,
+  PackageCheck, AlertTriangle,
 } from "lucide-react";
 
 // ── Trilho de Fases ──────────────────────────────────────────────────────────
@@ -298,6 +298,19 @@ function FaixaPrazo({
               ({restam < 0 ? `${Math.abs(restam)} dias em atraso` : restam === 0 ? "é hoje" : `faltam ${restam} dias`})
             </span>
           ) : null}
+        </span>
+      )}
+
+      {/* O motivo para não confiar na data fica colado NA data, não numa faixa
+          geral da tela. Faixa geral vira paisagem e é ignorada — aconteceu aqui
+          com o aviso de versão nova. Aqui só aparece para quem está lendo
+          justamente o prazo afetado, e some sozinho quando o calendário é
+          corrigido no banco. O texto vem pronto do servidor, onde a regra mora
+          junto da conta. */}
+      {limite && project.prazoEntregaAviso && (
+        <span className="basis-full flex items-start gap-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
+          <span>{project.prazoEntregaAviso}</span>
         </span>
       )}
     </div>

@@ -287,6 +287,31 @@ trabalha, a linha tem de ser apagada, senão todo prazo alonga um dia.
 
 O recesso é o item de maior peso: a virada 2026/27 move o prazo de 90 úteis em
 **21 dias** (de 15/04 para 06/05 para um marco zero em 10/12/2026). As datas no
+**Prazo avisa quando não é confiável (2026-12-12).** O erro do recesso ficou
+dias em pé porque **uma data é um número sozinho**: ela não tem como dizer que
+foi calculada sobre chute. Agora `prazoEntregaAviso` vem junto do
+`prazoEntregaDate` com a frase do motivo, ou `null`. Três motivos:
+calendário vazio (desconta só fim de semana → data adiantada), prazo além do
+fim do calendário (feriados de lá não entraram → otimista), e contagem
+atravessando período ainda marcado `(CONFIRMAR)`.
+
+Decisões: a marca `(CONFIRMAR)` na descrição é lida do banco em vez de
+manter lista no código — quem corrige a data tira a marca e o aviso some
+sozinho, fonte única. O aviso é **por projeto, colado no número**, não faixa
+geral: faixa geral vira paisagem e é ignorada, como aconteceu aqui com o aviso
+de versão nova. Regra pura em `dias-uteis-calc.ts` com 10 testes (38 na suíte,
+eram 28), incluindo os casos que NÃO devem avisar: período chutado inteiro
+antes da largada, inteiro depois do prazo, e prazo exatamente no último dia
+coberto.
+
+Corrigido junto: o comentário em `dias-uteis.ts` afirmava que "o aviso de que o
+calendário está vazio aparece na tela de prazos". Não aparecia — não existia
+aviso nenhum, nem endpoint de feriados. Agora a afirmação é verdadeira.
+
+**Hoje esse aviso não dispara em projeto nenhum** (calendário cheio, cobre até
+25/12/2029, e o único `(CONFIRMAR)` é o recesso 2027/28, que nenhum prazo
+atual atravessa). É guarda, não ruído.
+
 **Recesso 2026/27 confirmado em 12/12/2026: 21/12 a 10/01 (inclusivo), volta
 11/01.** Meu chute terminava em 04/01 — quatro dias úteis a menos (05 a 08/01),
 o que adiantava em ~6 dias de calendário o prazo de todo projeto cujo prazo caía

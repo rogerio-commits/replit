@@ -82,6 +82,11 @@ export interface Project {
      * @nullable
      */
   readonly prazoEntregaDate?: string | null;
+  /**
+     * Frase explicando por que não confiar em prazoEntregaDate (calendário vazio, data além do fim do calendário, ou contagem atravessando período ainda marcado CONFIRMAR). Nulo = nenhum motivo conhecido. Vem junto do número porque uma data sozinha não tem como dizer que foi calculada sobre chute.
+     * @nullable
+     */
+  readonly prazoEntregaAviso?: string | null;
   /** @nullable */
   materialType?: ProjectMaterialType;
   /** @nullable */

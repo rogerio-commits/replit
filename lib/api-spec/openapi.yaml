@@ -2881,6 +2881,10 @@ components:
           type: ["string", "null"]
           readOnly: true
           description: Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). Nulo = a implantação não fechou e o relógio não começou.
+        prazoEntregaAviso:
+          type: ["string", "null"]
+          readOnly: true
+          description: Frase explicando por que não confiar em prazoEntregaDate (calendário vazio, data além do fim do calendário, ou contagem atravessando período ainda marcado CONFIRMAR). Nulo = nenhum motivo conhecido. Vem junto do número porque uma data sozinha não tem como dizer que foi calculada sobre chute.
         materialType:
           type: ["string", "null"]
           enum: [madeira, aluminio]

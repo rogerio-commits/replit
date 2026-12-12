@@ -4,7 +4,7 @@ import { projectsTable, membersTable, projectMembersTable, checklistItemsTable, 
 import { requireGestor, requireExecutorOrGestor } from "../middlewares/requireAuth";
 import { logAudit, diffObjects } from "../lib/audit";
 import { runAutomations } from "../lib/automation-engine";
-import { carregarFeriados, prazoEntrega, contaDiasUteis } from "../lib/dias-uteis";
+import { carregarCalendario, prazoEntrega, avisoDoPrazo, contaDiasUteis } from "../lib/dias-uteis";
 import { carregarFaseDesde, faseDesdeDe } from "../lib/fase-desde";
 import { dataRealizadaNoFuturo } from "../lib/datas-realizadas";
 import { and, eq, inArray, count, isNull, sql } from "drizzle-orm";
@@ -71,7 +71,8 @@ async function projectRow(
   taskDone = 0,
   faseDesde?: string,
 ) {
-  const feriados = await carregarFeriados();
+  const { dias: feriados, saude } = await carregarCalendario();
+  const prazoEntregaDate = prazoEntrega(p, feriados);
   return {
     id: p.id,
     name: p.name,
@@ -99,7 +100,15 @@ async function projectRow(
      * Derivado, somente leitura: marco zero + prazo contratado em dias úteis.
      * Null significa que a implantação não fechou — o relógio não começou.
      */
-    prazoEntregaDate: prazoEntrega(p, feriados),
+    prazoEntregaDate,
+    /**
+     * Por que NÃO confiar nesta data, em uma frase — ou null quando não há
+     * motivo. Vem junto do número de propósito: uma data sozinha não tem como
+     * dizer que foi calculada sobre feriado chutado ou calendário incompleto,
+     * e foi exatamente assim que um recesso errado decidiu prazo real por dias
+     * sem ninguém notar. Ver `avisoDoPrazo`.
+     */
+    prazoEntregaAviso: avisoDoPrazo(p.implantacaoFinalDate, prazoEntregaDate, saude),
     /**
      * Desde quando o projeto está nesta fase. Somente leitura, vem do
      * histórico de fases. É o "card aging": o cliente deriva os dias daqui.
