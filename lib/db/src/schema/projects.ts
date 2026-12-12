@@ -37,9 +37,11 @@ export const projectsTable = pgTable("projects", {
    * contagem só começa depois da medição e da assinatura do projeto — então
    * guardar a data seria guardar um palpite.
    *
-   * A data limite é derivada: implantacaoFinalDate + prazoDiasUteis, pulando
-   * fins de semana, feriados e recesso (ver `lib/dias-uteis.ts` no servidor).
-   * O prazo conta até a ENTREGA EM OBRA; não há prazo contratual de instalação.
+   * A data limite é derivada: marco zero + prazoDiasUteis, pulando fins de
+   * semana, feriados e recesso (ver `lib/dias-uteis.ts` no servidor). O marco
+   * zero é o MAIS TARDE entre `medicaoDate` e `projetoAssinadoDate` — com só
+   * um dos dois o relógio não corre. O prazo conta até a ENTREGA EM OBRA; não
+   * há prazo contratual de instalação.
    */
   prazoDiasUteis: integer("prazo_dias_uteis"),
 
@@ -47,7 +49,9 @@ export const projectsTable = pgTable("projects", {
   projetoAssinadoDate: text("projeto_assinado_date"),
 
   // Implantação: projeto aprovado + medição da obra → projeto executivo.
-  // `implantacaoFinalDate` é o marco zero da contagem do prazo.
+  // NÃO é o marco zero do prazo: quando a implantação começa a fábrica já está
+  // trabalhando, então contar do fim dela dava ao sistema mais prazo que o
+  // contratado. O marco zero está em `prazoDiasUteis`, acima.
   implantacaoStartDate: text("implantacao_start_date"),
   implantacaoEndDate: text("implantacao_end_date"),
   implantacaoFinalDate: text("implantacao_final_date"),

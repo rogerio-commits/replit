@@ -380,17 +380,26 @@ export default function Fila() {
           }
         }
 
-        // 2. Implantação aberta: o relógio do contrato não começou a contar.
+        // 2. Implantação aberta.
         if (p.status === "em_implantacao" && !p.implantacaoFinalDate) {
           // A fase que mais merece relógio: depende só de informação entrando
-          // no sistema, e é ela que destrava o marco zero do prazo. Projeto
-          // parado aqui é venda feita que ainda não começou a contar.
+          // no sistema, não de fábrica nem de terceiro.
+          //
+          // Com medição e assinatura feitas, o prazo contratual JÁ ESTÁ
+          // correndo — cada dia parado aqui é um dia a menos para produzir, e
+          // não um dia antes de começar a contar. Isso é mais urgente do que o
+          // texto anterior dizia, não menos.
           const u = uteisNaFase(p);
           const cfg = FASES_DE_RISCO.em_implantacao;
           const demais = esperaDemais(p);
-          const motivo = p.projetoAssinadoDate
-            ? "projeto assinado · registre a conclusão para o prazo começar a contar"
-            : "falta a assinatura do projeto · sem ela o prazo não começa";
+          const relogioCorrendo = !!p.medicaoDate && !!p.projetoAssinadoDate;
+          const motivo = relogioCorrendo
+            ? "o prazo contratual já está correndo · cada dia aqui é um dia a menos para produzir"
+            : !p.medicaoDate && !p.projetoAssinadoDate
+              ? "faltam a medição e a assinatura do projeto · sem elas o prazo não começa"
+              : !p.projetoAssinadoDate
+                ? "falta a assinatura do projeto · sem ela o prazo não começa"
+                : "falta a medição · sem ela o prazo não começa";
           out.push({
             key: `implantacao-${p.id}`,
             bloco: demais ? "atrasado" : "programar",
@@ -401,7 +410,7 @@ export default function Fila() {
             porque: u !== null && u > 0
               ? `${rotuloUteis(u)} na implantação (limite ${cfg.limiteUteis}) · ${motivo}`
               : motivo,
-            badge: demais ? `${u}d úteis` : "sem marco zero",
+            badge: demais ? `${u}d úteis` : relogioCorrendo ? "prazo correndo" : "prazo não começou",
             tone: demais ? "red" : "muted",
             onOpen: () => navigate(`/projects/${p.id}`),
           });

@@ -4,7 +4,7 @@ import { projectsTable, membersTable, projectMembersTable, checklistItemsTable, 
 import { requireGestor, requireExecutorOrGestor } from "../middlewares/requireAuth";
 import { logAudit, diffObjects } from "../lib/audit";
 import { runAutomations } from "../lib/automation-engine";
-import { carregarCalendario, prazoEntrega, avisoDoPrazo, contaDiasUteis } from "../lib/dias-uteis";
+import { carregarCalendario, prazoEntrega, marcoZero, avisoDoPrazo, contaDiasUteis } from "../lib/dias-uteis";
 import { carregarFaseDesde, faseDesdeDe } from "../lib/fase-desde";
 import { dataRealizadaNoFuturo } from "../lib/datas-realizadas";
 import { and, eq, inArray, count, isNull, sql } from "drizzle-orm";
@@ -98,7 +98,8 @@ async function projectRow(
     entregaFinalDate: p.entregaFinalDate ?? null,
     /**
      * Derivado, somente leitura: marco zero + prazo contratado em dias úteis.
-     * Null significa que a implantação não fechou — o relógio não começou.
+     * O marco zero é o mais tarde entre medição e assinatura do projeto. Null
+     * significa que falta um dos dois — o relógio ainda não começou.
      */
     prazoEntregaDate,
     /**
@@ -108,7 +109,7 @@ async function projectRow(
      * e foi exatamente assim que um recesso errado decidiu prazo real por dias
      * sem ninguém notar. Ver `avisoDoPrazo`.
      */
-    prazoEntregaAviso: avisoDoPrazo(p.implantacaoFinalDate, prazoEntregaDate, saude),
+    prazoEntregaAviso: avisoDoPrazo(marcoZero(p), prazoEntregaDate, saude),
     /**
      * Desde quando o projeto está nesta fase. Somente leitura, vem do
      * histórico de fases. É o "card aging": o cliente deriva os dias daqui.
@@ -159,7 +160,7 @@ const FECHA_COM: Record<FaseId, CampoData | null> = {
   a_iniciar: "medicaoDate",
   em_projeto: "finalDate",
   em_aprovacao: null, // a decisão da arquitetura tem data própria (approvalAt)
-  em_implantacao: "implantacaoFinalDate", // ★ marco zero do prazo contratual
+  em_implantacao: "implantacaoFinalDate",
   em_producao: "producaoFinalDate",
   // Entrar em instalação só é possível com o produto na obra: a entrega
   // aconteceu. É a data que diz se o contrato foi cumprido.

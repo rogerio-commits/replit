@@ -8,12 +8,13 @@ import { db, feriadosTable } from "@workspace/db";
  * relatório e e-mail. Duas implementações da mesma conta é como se cria dois
  * prazos para o mesmo contrato.
  *
- * O prazo conta da conclusão da implantação até a ENTREGA EM OBRA. Não existe
- * prazo contratual de instalação — o relógio para na entrega.
+ * O prazo conta do marco zero — o mais tarde entre a MEDIÇÃO e a ASSINATURA DO
+ * PROJETO, que é quando a fábrica passa a poder trabalhar — até a ENTREGA EM
+ * OBRA. Não existe prazo contratual de instalação: o relógio para na entrega.
  */
 
 export type { Dia, SaudeCalendario } from "./dias-uteis-calc";
-export { somaDiasUteis, contaDiasUteis, prazoEntrega, avisoDoPrazo } from "./dias-uteis-calc";
+export { somaDiasUteis, contaDiasUteis, prazoEntrega, marcoZero, avisoDoPrazo } from "./dias-uteis-calc";
 
 import { soData, type Dia, type SaudeCalendario, somaDias } from "./dias-uteis-calc";
 

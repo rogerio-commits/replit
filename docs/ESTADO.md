@@ -287,6 +287,30 @@ trabalha, a linha tem de ser apagada, senão todo prazo alonga um dia.
 
 O recesso é o item de maior peso: a virada 2026/27 move o prazo de 90 úteis em
 **21 dias** (de 15/04 para 06/05 para um marco zero em 10/12/2026). As datas no
+**Marco zero do prazo corrigido (2026-12-12).** O relógio contratual começava
+no **fim da implantação** e isso estava errado: a implantação é fase em que a
+fábrica já está trabalhando. Marco zero correto = **o mais tarde entre
+`medicaoDate` e `projetoAssinadoDate`**; com só um dos dois, não corre.
+
+O erro estava **contra a própria documentação do código**: o comentário de
+`prazoDiasUteis` no schema sempre disse "a contagem só começa depois da medição
+e da assinatura do projeto", e a linha seguinte implementava
+`implantacaoFinalDate + prazo`. Regra documentada e implementada discordavam no
+mesmo bloco — ninguém percebeu porque as duas estavam no mesmo lugar e ninguém
+leu as duas juntas.
+
+Direção do erro: marco zero tarde demais → **prazo mostrado mais tarde que o
+contratual** → projeto estourado aparecendo dentro do prazo. É o oposto do erro
+dos feriados, e o pior dos dois: feriado faltando adianta a data (conservador
+para o cliente); marco zero tardio atrasa a data (esconde atraso real).
+
+Efeito colateral bom na Fila: "Fechar a implantação" era justificado como
+"venda feita que ainda não começou a contar". Agora, com medição e assinatura
+feitas, **o prazo já está correndo durante a implantação** — projeto parado ali
+é dia de produção sendo gasto. Texto e selo refeitos ("prazo correndo" /
+"prazo não começou"). 4 testes novos (42 na suíte), incluindo blindagem contra
+reintroduzir `implantacaoFinalDate` como marco zero.
+
 **Fábrica em Tietê/SP (informado 12/12/2026).** O calendário não tinha
 **nenhum feriado móvel** — faltavam Sexta-feira Santa, Carnaval e Corpus
 Christi nos quatro anos. Somados aos estaduais e municipais que também

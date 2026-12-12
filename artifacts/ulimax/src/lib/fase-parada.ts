@@ -20,8 +20,9 @@ import { daysFromToday } from "./datas";
  * Os limites de espera por terceiro (10 úteis) são escolha minha. O da
  * Implantação (5 úteis) é regra do negócio, dada pelo gestor: essa fase
  * depende apenas de informação entrando no sistema, não de fábrica nem de
- * terceiro — e é ela que destrava o marco zero do prazo contratual. Projeto
- * parado nela é venda feita que não começou a contar.
+ * terceiro. E com medição e assinatura já feitas o prazo contratual JÁ está
+ * correndo durante ela: projeto parado nela é dia de produção sendo gasto em
+ * espera.
  */
 export const FASES_DE_RISCO: Record<string, { limiteUteis: number; frase: string; curto: string }> = {
   a_iniciar: {

@@ -272,12 +272,21 @@ const sections: Section[] = [
           O contrato promete a entrega em <Strong>dias úteis</Strong>, não em dias de calendário. Esta seção
           explica de onde sai a data que aparece na faixa <Strong>Prazo contratual</Strong>, dentro do projeto.
         </p>
-        <Subsection title="O relógio só começa quando a implantação fecha">
+        <Subsection title="O relógio começa depois da medição e da assinatura do projeto">
           <p className="text-sm text-muted-foreground">
-            O marco zero é a <Strong>data final da Implantação</Strong>. Antes disso o projeto pode ter prazo
-            contratado, mas a contagem não começou — e a faixa diz isso com todas as letras em vez de mostrar
-            uma data inventada. A contagem é <Strong>exclusiva</Strong>: o próprio dia do fechamento não conta
-            como dia 1; o primeiro dia útil seguinte conta.
+            São <Strong>dois pré-requisitos</Strong>, e vale o que acontecer por último. Medição sem projeto
+            assinado não autoriza produzir; projeto assinado sem medição não dá as dimensões reais da obra. Com
+            só um dos dois, a contagem não começou — e a faixa diz qual está faltando, em vez de mostrar uma
+            data inventada.
+          </p>
+          <p className="text-sm text-muted-foreground mt-2">
+            A contagem é <Strong>exclusiva</Strong>: o próprio dia do marco zero não conta como dia 1; o
+            primeiro dia útil seguinte conta.
+          </p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Repare que a <Strong>Implantação acontece com o relógio já correndo</Strong> — ela é uma fase em que
+            a fábrica está trabalhando, não uma espera antes do contrato começar. Projeto parado nela é dia de
+            produção sendo gasto, e é por isso que ela aparece na fila com limite próprio.
           </p>
         </Subsection>
         <Subsection title="O relógio para na entrega em obra">

@@ -191,6 +191,9 @@ function isoAddDays(iso: string, days: number): string {
  *
  * A data limite vem calculada do servidor (`prazoEntregaDate`), onde vive o
  * calendário de feriados e recesso. Aqui só se compara e se pinta.
+ *
+ * O marco zero é o mais tarde entre MEDIÇÃO e ASSINATURA DO PROJETO — não o
+ * fim da implantação, que é fase em que a fábrica já está trabalhando.
  */
 function FaixaPrazo({
   project, canEdit, onSavePrazo,
@@ -203,7 +206,16 @@ function FaixaPrazo({
   const [rascunho, setRascunho] = useState("");
 
   const dias = project.prazoDiasUteis ?? null;
-  const zero = project.implantacaoFinalDate?.split("T")[0] ?? null;
+  // O marco zero são dois pré-requisitos: medição e assinatura do projeto. A
+  // conta em si é do servidor (`prazoEntregaDate`); aqui só se olha quais dos
+  // dois faltam, para poder DIZER o que falta em vez de "aguardando".
+  const medicao = project.medicaoDate?.split("T")[0] ?? null;
+  const assinatura = project.projetoAssinadoDate?.split("T")[0] ?? null;
+  const zero = medicao && assinatura ? (medicao > assinatura ? medicao : assinatura) : null;
+  const falta = !medicao && !assinatura ? "medição e assinatura do projeto"
+    : !medicao ? "medição"
+    : !assinatura ? "assinatura do projeto"
+    : null;
   const limite = project.prazoEntregaDate?.split("T")[0] ?? null;
   const entregue = project.entregaFinalDate?.split("T")[0] ?? null;
 
@@ -280,7 +292,7 @@ function FaixaPrazo({
 
       {dias !== null && !zero && (
         <span className="text-muted-foreground">
-          · o relógio começa quando a <strong className="font-medium text-foreground">implantação</strong> for concluída
+          · o relógio começa depois da <strong className="font-medium text-foreground">{falta}</strong>
         </span>
       )}
 

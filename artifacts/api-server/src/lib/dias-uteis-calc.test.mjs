@@ -8,7 +8,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { somaDiasUteis, contaDiasUteis, prazoEntrega, avisoDoPrazo } from "./dias-uteis-calc.ts";
+import { somaDiasUteis, contaDiasUteis, prazoEntrega, marcoZero, avisoDoPrazo } from "./dias-uteis-calc.ts";
 
 const SEM_FERIADO = new Set();
 
@@ -98,23 +98,86 @@ test("contaDiasUteis não devolve negativo quando o fim é antes do início", ()
   assert.equal(contaDiasUteis("2026-12-10", "2026-12-10", SEM_FERIADO), 0);
 });
 
-test("prazoEntrega: sem marco zero não existe prazo — o relógio não começou", () => {
-  assert.equal(prazoEntrega({ prazoDiasUteis: 90 }, SEM_FERIADO), null);
-  assert.equal(prazoEntrega({ implantacaoFinalDate: null, prazoDiasUteis: 90 }, SEM_FERIADO), null);
+// O marco zero sao DOIS pre-requisitos: medicao e assinatura do projeto. Vale
+// o mais tarde dos dois. Antes era o fim da implantacao, o que dava ao sistema
+// um prazo maior que o contratado -- projeto estourado aparecia no prazo.
+
+test("marcoZero: com só um dos dois, o relógio não começou", () => {
+  assert.equal(marcoZero({ medicaoDate: "2026-12-10" }), null);
+  assert.equal(marcoZero({ projetoAssinadoDate: "2026-12-10" }), null);
+  assert.equal(marcoZero({}), null);
+  assert.equal(marcoZero({ medicaoDate: "2026-12-10", projetoAssinadoDate: null }), null);
 });
 
-test("prazoEntrega: sem prazo contratado não existe prazo", () => {
-  assert.equal(prazoEntrega({ implantacaoFinalDate: "2026-12-10" }, SEM_FERIADO), null);
+test("marcoZero: vale o MAIS TARDE dos dois, em qualquer ordem", () => {
+  // Medição depois da assinatura.
   assert.equal(
-    prazoEntrega({ implantacaoFinalDate: "2026-12-10", prazoDiasUteis: 0 }, SEM_FERIADO),
+    marcoZero({ medicaoDate: "2026-12-10", projetoAssinadoDate: "2026-11-20" }),
+    "2026-12-10",
+  );
+  // Assinatura depois da medição.
+  assert.equal(
+    marcoZero({ medicaoDate: "2026-11-20", projetoAssinadoDate: "2026-12-10" }),
+    "2026-12-10",
+  );
+  // No mesmo dia.
+  assert.equal(
+    marcoZero({ medicaoDate: "2026-12-10", projetoAssinadoDate: "2026-12-10" }),
+    "2026-12-10",
+  );
+});
+
+test("marcoZero: aceita data com hora e fica só com o dia", () => {
+  assert.equal(
+    marcoZero({ medicaoDate: "2026-12-10T13:45:00Z", projetoAssinadoDate: "2026-11-20" }),
+    "2026-12-10",
+  );
+});
+
+test("prazoEntrega: sem marco zero não existe prazo — o relógio não começou", () => {
+  assert.equal(prazoEntrega({ prazoDiasUteis: 90 }, SEM_FERIADO), null);
+  // Medição feita, projeto não assinado: a fábrica ainda não pode produzir.
+  assert.equal(
+    prazoEntrega({ medicaoDate: "2026-12-10", prazoDiasUteis: 90 }, SEM_FERIADO),
+    null,
+  );
+  // Projeto assinado, obra não medida: faltam as dimensões reais.
+  assert.equal(
+    prazoEntrega({ projetoAssinadoDate: "2026-12-10", prazoDiasUteis: 90 }, SEM_FERIADO),
     null,
   );
 });
 
-test("prazoEntrega: com os dois, conta do marco zero", () => {
+test("prazoEntrega: sem prazo contratado não existe prazo", () => {
+  const pronto = { medicaoDate: "2026-12-10", projetoAssinadoDate: "2026-12-10" };
+  assert.equal(prazoEntrega(pronto, SEM_FERIADO), null);
+  assert.equal(prazoEntrega({ ...pronto, prazoDiasUteis: 0 }, SEM_FERIADO), null);
+});
+
+test("prazoEntrega: com os dois, conta do mais tarde entre medição e assinatura", () => {
+  assert.equal(
+    prazoEntrega(
+      { medicaoDate: "2026-12-10", projetoAssinadoDate: "2026-11-20", prazoDiasUteis: 90 },
+      SEM_FERIADO,
+    ),
+    "2027-04-15",
+  );
+  // Trocando qual veio por ultimo, o resultado acompanha o mais tarde.
+  assert.equal(
+    prazoEntrega(
+      { medicaoDate: "2026-11-20", projetoAssinadoDate: "2026-12-10", prazoDiasUteis: 90 },
+      SEM_FERIADO,
+    ),
+    "2027-04-15",
+  );
+});
+
+test("prazoEntrega: o fim da implantação NÃO é mais o marco zero", () => {
+  // Blindagem contra regressao: se alguem reintroduzir implantacaoFinalDate
+  // como marco zero, este teste quebra.
   assert.equal(
     prazoEntrega({ implantacaoFinalDate: "2026-12-10", prazoDiasUteis: 90 }, SEM_FERIADO),
-    "2027-04-15",
+    null,
   );
 });
 

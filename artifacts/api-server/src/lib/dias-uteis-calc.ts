@@ -59,14 +59,43 @@ export function contaDiasUteis(de: Dia, ate: Dia, feriados: Set<Dia>): number {
  * e "ainda não existe" é informação, não falha: significa que a implantação
  * não fechou e o relógio contratual não começou a contar.
  */
+/**
+ * O marco zero da contagem: o dia em que a fábrica passa a poder trabalhar.
+ *
+ * São DOIS pré-requisitos, e vale o mais tarde entre eles — com só um deles o
+ * relógio não corre. Medição sem projeto assinado não autoriza produzir;
+ * projeto assinado sem medição não dá as dimensões reais da obra.
+ *
+ * Antes isto era `implantacaoFinalDate`, o FIM da implantação, e estava errado:
+ * a implantação é uma fase em que a fábrica já está trabalhando, então contar
+ * a partir do fim dela dava ao sistema um prazo maior que o contratado. Projeto
+ * estourado aparecia dentro do prazo. O comentário de `prazoDiasUteis` no
+ * schema sempre descreveu a regra certa ("depois da medição e da assinatura
+ * do projeto") — era a conta que discordava dele.
+ */
+export function marcoZero(projeto: {
+  medicaoDate?: string | null;
+  projetoAssinadoDate?: string | null;
+}): Dia | null {
+  const medicao = projeto.medicaoDate ? soData(projeto.medicaoDate) : null;
+  const assinatura = projeto.projetoAssinadoDate ? soData(projeto.projetoAssinadoDate) : null;
+  if (!medicao || !assinatura) return null;
+  // Datas em "YYYY-MM-DD" comparam direito como texto, sem fuso no meio.
+  return medicao > assinatura ? medicao : assinatura;
+}
+
 export function prazoEntrega(
-  projeto: { implantacaoFinalDate?: string | null; prazoDiasUteis?: number | null },
+  projeto: {
+    medicaoDate?: string | null;
+    projetoAssinadoDate?: string | null;
+    prazoDiasUteis?: number | null;
+  },
   feriados: Set<Dia>,
 ): string | null {
-  const zero = projeto.implantacaoFinalDate;
+  const zero = marcoZero(projeto);
   const dias = projeto.prazoDiasUteis;
   if (!zero || !dias || dias <= 0) return null;
-  return somaDiasUteis(soData(zero), dias, feriados);
+  return somaDiasUteis(zero, dias, feriados);
 }
 
 /**

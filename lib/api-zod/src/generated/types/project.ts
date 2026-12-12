@@ -78,7 +78,7 @@ export interface Project {
      */
   readonly diasUteisNaFase?: number | null;
   /**
-     * Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). Nulo = a implantação não fechou e o relógio não começou.
+     * Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). O marco zero é o mais tarde entre medicaoDate e projetoAssinadoDate. Nulo = falta um dos dois e o relógio não começou.
      * @nullable
      */
   readonly prazoEntregaDate?: string | null;

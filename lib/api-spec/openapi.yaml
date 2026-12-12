@@ -2880,7 +2880,7 @@ components:
         prazoEntregaDate:
           type: ["string", "null"]
           readOnly: true
-          description: Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). Nulo = a implantação não fechou e o relógio não começou.
+          description: Derivado pelo servidor (marco zero + prazo em dias úteis, descontando fins de semana, feriados e recesso). O marco zero é o mais tarde entre medicaoDate e projetoAssinadoDate. Nulo = falta um dos dois e o relógio não começou.
         prazoEntregaAviso:
           type: ["string", "null"]
           readOnly: true
