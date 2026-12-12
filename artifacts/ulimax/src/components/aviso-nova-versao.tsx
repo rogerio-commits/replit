@@ -26,8 +26,13 @@ export function AvisoNovaVersao() {
       <RefreshCw className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />
       <div className="text-sm leading-tight">
         <p className="font-semibold">Versão nova do sistema no ar</p>
+        {/* O texto anterior ("Esta aba ainda roda a versão anterior") descrevia
+            o estado sem dar motivo para agir, e foi ignorado por uma manhã
+            inteira num caso real. Agora diz a consequência de não clicar e que
+            clicar não custa nada — que são as duas perguntas de quem vê. */}
         <p className="text-xs text-muted-foreground">
-          Esta aba ainda roda a versão anterior.
+          Esta aba roda a anterior: bugs já corrigidos podem reaparecer.
+          Atualizar não perde nada.
         </p>
       </div>
       <Button size="sm" onClick={atualizar} className="shrink-0">

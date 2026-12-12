@@ -448,6 +448,41 @@ Como isso apareceu: a tela de `/acessos` mostrou a aba do **próprio gestor**
 rodando `eefd8a5` três deploys depois, com sessão aberta desde 09/12. O
 mecanismo de aviso existia e não o alcançou.
 
+**A faixa foi vista e ignorada (2026-12-12).** Confirmado pelo gestor: a faixa
+*estava* na tela. Então o furo da referência (acima) **não era a causa aqui** —
+a detecção funcionou, o aviso apareceu, e passou a manhã sendo ignorado. Três
+mudanças, nessa ordem de importância:
+
+1. **A recarga automática só olhava o caminho da URL.** `useLocation()` do
+   wouter não inclui a query string, então trocar de aba dentro de `/tasks`
+   (`?tab=quadro` → `?tab=linha`) ou mexer num filtro não contava como
+   navegação. Quem passa a manhã numa tela só nunca disparava nada. Passou a
+   depender de `[location, search]`.
+2. **Recarrega também ao voltar o foco para a aba** — o momento que mais
+   aparece no dia de quem sai para o WhatsApp e volta. Como ali a pessoa pode
+   ter saído no meio de um preenchimento, há trava (`nadaAPerderNaTela`): não
+   recarrega com diálogo aberto, `contenteditable`, ou campo de texto visível
+   preenchido. Caixa marcada e campo escondido não bloqueiam (um campo
+   escondido preenchido travaria a recarga para sempre, calado). Na troca de
+   página não há trava: ali a própria pessoa está descartando a tela.
+3. **Uma tentativa automática por versão**, registrada em `sessionStorage`.
+   Isto veio de um defeito **visto no harness**: seis cargas em segundos. Se a
+   recarga não resolve (navegador servindo do cache numa conexão ruim — o
+   cenário "4G de obra" que o próprio código cita), o `pendente` continua
+   marcado e cada foco recarrega de novo. Laço de recarga, justo para quem tem
+   a pior conexão. Agora: uma tentativa, depois só a faixa. Bloquear **não
+   gasta** a tentativa, e o botão nunca é limitado.
+
+Texto da faixa reescrito: dizia só o estado ("Esta aba ainda roda a versão
+anterior"), sem motivo para agir. Agora diz a consequência e que clicar não
+custa nada — as duas perguntas de quem vê.
+
+Verificado no navegador com o gancho e a faixa reais (esbuild + CSS de
+produção): faixa já na primeira leitura; um foco recarrega; 16 eventos
+seguintes não; diálogo aberto e texto digitado bloqueiam sem gastar a
+tentativa; caixa e campo escondido não bloqueiam; botão funciona com a
+tentativa já gasta.
+
 **A versão de cada pessoa na tela de acessos** (`/acessos`), para não depender
 de perguntar. `setAppVersion()` no `custom-fetch` manda `x-app-version` em toda
 chamada da API; o `requireAuth` repassa e o `registrarAcesso` grava em
