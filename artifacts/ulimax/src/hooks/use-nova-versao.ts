@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { escolherReferencia } from "@/lib/versao";
 
 /**
  * Detecta que subiu uma versão nova do sistema enquanto a aba estava aberta.
@@ -12,10 +13,14 @@ import { useLocation } from "wouter";
  * roda o código de ontem até alguém fechar o navegador. Por isso bug já
  * corrigido continua sendo relatado.
  *
- * A versão não é embutida no bundle de propósito: a referência é a primeira
- * leitura feita por ESTA aba. O que a aba viu ao subir é a versão que ela
- * está rodando; qualquer valor diferente depois disso é código novo no ar.
- * Assim não há nada para manter em sincronia entre build e código.
+ * A referência é a versão assada no bundle (`__APP_VERSION__`), que é a
+ * identidade do código que ESTA aba carregou; qualquer valor diferente no
+ * `version.json` é código novo no ar. Antes a referência era a primeira
+ * leitura da rede, e isso tinha um furo calado: se a primeira leitura pegasse
+ * uma versão mais nova que o bundle, a aba adotava como sua uma versão que não
+ * estava rodando e nunca mais se achava velha. Fora da Vercel os dois valores
+ * não têm o mesmo formato, e aí o comportamento antigo continua valendo —
+ * `lib/versao.ts` decide e explica.
  */
 
 const INTERVALO_MS = 5 * 60 * 1000;
@@ -52,10 +57,15 @@ export function useNovaVersao(): { temNovaVersao: boolean; atualizar: () => void
     async function conferir() {
       const v = await lerVersao();
       if (!vivo || v === null) return;
-      // A primeira leitura bem-sucedida define a referência desta aba.
       if (minha.current === null) {
-        minha.current = v;
-        return;
+        // Em produção a referência é a versão assada no bundle — o código que
+        // esta aba de fato carregou. Fora dela, a primeira leitura, como
+        // antes. `escolherReferencia` explica por quê.
+        const { referencia, veioDoBundle } = escolherReferencia(__APP_VERSION__, v);
+        minha.current = referencia;
+        // Referência tirada da própria leitura: não há o que comparar ainda.
+        // Tirada do bundle: a comparação abaixo já vale nesta primeira volta.
+        if (!veioDoBundle) return;
       }
       if (v !== minha.current) {
         pendente.current = true;

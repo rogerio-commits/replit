@@ -390,8 +390,9 @@ alguém fechar o navegador. Nenhum cabeçalho alcança uma aba que não pergunta
 
 Solução: `version.json` escrito a cada build (fora de `/assets`, com
 `no-store`), e `useNovaVersao` conferindo a cada 5 min e ao voltar o foco da
-aba. A versão **não é embutida no bundle** de propósito — a referência é a
-primeira leitura desta aba, então não há nada para manter em sincronia.
+aba. A referência é o `__APP_VERSION__` assado no bundle (ver "Referência veio
+do bundle", abaixo — originalmente era a primeira leitura da rede, e isso tinha
+um furo calado).
 
 Dois caminhos de atualização: faixa não-dispensável com botão (aviso que se
 fecha é aviso que se ignora), e recarregamento automático **na troca de
@@ -416,12 +417,36 @@ existe** — `grep` por "nova versão"/"update" teria achado.
 
 **Versão visível no menu do usuário.** `__APP_VERSION__` é assada no bundle
 pelo `define` do Vite (commit curto, via `VERCEL_GIT_COMMIT_SHA` → `git
-rev-parse` → `"dev"`) e aparece sob o e-mail no menu da barra lateral. Para
-*detectar* deploy, embutir no bundle seria errado (daí o `version.json`); para
-*exibir*, é o único jeito correto — é a identidade do código que aquela aba
-carregou, não o que o servidor serve agora. Sem isso, todo relato de bug é
-indistinguível de aba velha: agora dá para pedir o número e comparar com o
-commit no ar.
+rev-parse` → `"dev"`) e aparece sob o e-mail no menu da barra lateral. É a
+identidade do código que aquela aba carregou, não o que o servidor serve agora.
+Sem isso, todo relato de bug é indistinguível de aba velha: agora dá para pedir
+o número e comparar com o commit no ar.
+
+**Referência da detecção veio do bundle (2026-12-12).** Estava escrito aqui que
+embutir a versão no bundle "seria errado" para *detectar* deploy. **Estava
+errado**, e do jeito que mais importa: com a referência vinda da primeira
+leitura da rede, se essa leitura pegasse uma versão mais nova que o bundle — a
+aba subindo no instante de um deploy, ou primeira leitura bem-sucedida só depois
+de um deploy posterior — a aba adotava como sua uma versão que **não estava
+rodando** e nunca mais se achava velha. Falha calada e permanente, exatamente no
+mecanismo que existe para evitar código velho. A referência passou a ser o
+`__APP_VERSION__`, que é por definição o código daquela aba. Ganho extra: a
+detecção vale já na primeira leitura, então quem deixou a aba aberta desde ontem
+é avisado ao voltar, em vez de depender de um deploy futuro acontecer.
+
+Cuidado que isso exigiu: fora da Vercel os dois valores **não têm o mesmo
+formato** (o `version.json` cai para `Date.now()`, o bundle para o HEAD curto).
+Comparar formatos diferentes daria divergência permanente e, como a troca de
+página recarrega quando há versão pendente, **laço de recarga a cada
+navegação**. Por isso `lib/versao.ts` (`escolherReferencia`) exige que os dois
+tenham cara de commit curto (`/^[0-9a-f]{7}$/`) e, na dúvida, cai para o
+comportamento antigo. Arquivo sem import nenhum de propósito, para a regra poder
+ser exercitada no node: 12 casos, mais a verificação explícita de que valores
+iguais nunca divergem.
+
+Como isso apareceu: a tela de `/acessos` mostrou a aba do **próprio gestor**
+rodando `eefd8a5` três deploys depois, com sessão aberta desde 09/12. O
+mecanismo de aviso existia e não o alcançou.
 
 **A versão de cada pessoa na tela de acessos** (`/acessos`), para não depender
 de perguntar. `setAppVersion()` no `custom-fetch` manda `x-app-version` em toda
