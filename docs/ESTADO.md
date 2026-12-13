@@ -363,10 +363,41 @@ quatro dias úteis a menos. Com isso **não resta nenhum `(CONFIRMAR)` na tabela
 arquivo são chute, e a descrição diz "(CONFIRMAR)" de propósito — rodar sem
 ajustar deixa o erro visível na tabela em vez de escondido dentro de um prazo.
 
-Faltam os municipais/estaduais (modelo comentado no arquivo) e, a partir de
-2030, o calendário fica vazio de novo — e calendário vazio não quebra nada, só
+Os municipais/estaduais entraram (ver Tietê/SP acima). A partir de
+2030 o calendário fica vazio de novo — e calendário vazio não quebra nada, só
 devolve prazo otimista em silêncio. Guarda de "calendário termina em X" está no
 backlog.
+
+### Calendário lê os feriados do banco — 2026-12-12
+
+A tela de Calendário tinha a **própria lista de feriados escrita no código do
+navegador** (`getBrazilianHolidays`), e ela divergia do calendário que calcula
+o prazo: pintava Corpus Christi, que o banco não tem, e **não** pintava o
+recesso coletivo, o 09/07 nem o 08/03, que o banco tem e que o prazo desconta.
+Era o mesmo erro contra o qual o comentário em `dias-uteis.ts` já advertia —
+duas implementações da mesma conta é como se cria dois prazos para o mesmo
+contrato.
+
+Agora existe `GET /api/feriados`, que devolve as linhas da mesma tabela que o
+servidor usa para o prazo. Devolve **linhas, não dias expandidos**: o recesso é
+um período numa linha só e o navegador precisa do nome em cada dia dele.
+Qualquer autenticado lê — é o calendário da fábrica, não dado sensível. Banco
+fora devolve lista vazia em vez de quebrar a tela, a mesma escolha que o
+cálculo de prazo já fazia.
+
+A regra ficou em `artifacts/ulimax/src/lib/calendario-dias.ts`, **sem import
+nenhum**, para poder ser exercitada no node sem navegador: 15 casos, incluindo
+virada de ano, 29/02 em bissexto, feriado sobreposto ao recesso, linha
+invertida e o teto de 400 voltas. A soma de dias **não passa por `Date`
+local** de propósito — `Date` + `setDate` é onde mora o bug clássico: basta um
+fuso a leste de Greenwich ou um horário de verão no meio do período para um dia
+escorregar, e aí o recesso teria 20 ou 22 dias conforme a máquina de quem
+abriu. É aritmética em `Date.UTC`.
+
+Agora vale a regra simples: **dia roxo na tela = dia que não conta no prazo**,
+nos dois sentidos. A legenda virou "Feriado ou recesso" e a Ajuda deixou de
+advertir sobre a divergência — não existem mais duas fontes. Verificado na tela
+renderizada em 13/12/2026.
 
 ### Cartão do Kanban carrega a cor do farol — 2026-12-10
 Antes a situação do cartão de projeto era um ponto de 2,5 px, e o único sinal
