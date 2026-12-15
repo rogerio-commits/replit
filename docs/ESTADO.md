@@ -399,6 +399,47 @@ nos dois sentidos. A legenda virou "Feriado ou recesso" e a Ajuda deixou de
 advertir sobre a divergência — não existem mais duas fontes. Verificado na tela
 renderizada em 13/12/2026.
 
+### RLS nas duas tabelas que faltavam — 2026-12-15
+
+O linter do Supabase apontou `feriados` e `backup_final_date_20261210` como as
+únicas duas tabelas de `public` sem RLS — de 33. As outras 31 já estavam
+ligadas; essas duas nasceram depois (10/12) e passaram batido.
+
+**Por que procede, mesmo o app não usando a API pública do Supabase.** Não há
+`supabase-js` no frontend nem anon key no repositório (só a `SERVICE_ROLE`, no
+servidor, para o Storage), e o banco é falado por `DATABASE_URL` via Drizzle.
+Mas todo projeto Supabase expõe PostgREST em `/rest/v1/`, e ele aceita a anon
+key — que **não é segredo por desenho**: existe para ir no navegador e aparece
+no painel. O diagnóstico mostrou o papel `authenticator` (o do PostgREST) com
+**1 conexão aberta**: a porta está de pé, não é hipótese.
+
+**O risco era escrita, não leitura.** O calendário da fábrica não é sigiloso.
+Apagar linhas de `feriados` muda em silêncio o prazo contratual de todos os
+projetos, e sempre para mais cedo — o mesmo modo de falha fechado nos dias
+anteriores. Nenhuma tela denunciaria: o aviso de "calendário vazio" só dispara
+com a tabela vazia, não com linhas faltando.
+
+**Confirmado antes de mexer** (`scripts/rls.sql`, bloco 1): o papel do app é
+`postgres`, com `rolbypassrls = true` (não é superusuário — `BYPASSRLS` sozinho
+basta), e `enable row level security` não liga `FORCE`, então o bypass vale.
+`authenticator` tem os dois `false`, que é justamente quem passa a ser barrado.
+A pergunta foi feita por `pg_stat_activity` de propósito: `current_user` no
+editor SQL é o papel do editor, não o do app.
+
+**RLS ligada sem nenhuma política**, igual às outras 31. Política não se cria de
+propósito: quem autoriza aqui é o Clerk no servidor, não o banco — política
+seria uma segunda regra de permissão para manter em dia, o mesmo erro das duas
+listas de feriado recém-eliminado. Verificado depois: `feriados` devolve as 48
+linhas (08/03/2026 a 25/12/2029) normalmente.
+
+Pendente: **dropar `backup_final_date_20261210`** quando não restar dúvida de
+que ninguém precisou da data antiga do marco zero (comando no fim de
+`scripts/rls.sql`, separado para não rodar por engano). Dropar some com o
+achado de vez, em vez de proteger dado que não serve mais.
+
+**Tabela nova nasce com RLS ligada** — senão o linter cobra depois, e nesse
+intervalo a tabela fica aberta a quem tiver a anon key.
+
 ### Cartão do Kanban carrega a cor do farol — 2026-12-10
 Antes a situação do cartão de projeto era um ponto de 2,5 px, e o único sinal
 forte era uma borda vermelha fina no atraso de data. Agora o **cartão inteiro**
