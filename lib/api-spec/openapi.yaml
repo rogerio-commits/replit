@@ -3661,7 +3661,7 @@ components:
       properties:
         escopo:
           type: string
-          enum: [pagina, aplicacao]
+          enum: [pagina, aplicacao, global, promessa]
         rota:
           type: ["string", "null"]
         mensagem:
@@ -3682,7 +3682,7 @@ components:
           type: ["string", "null"]
         escopo:
           type: string
-          description: "pagina (a área de conteúdo quebrou) ou aplicacao (a casca quebrou — mais grave, não há para onde navegar)."
+          description: "pagina e aplicacao vêm do boundary (erro de render; aplicacao é mais grave, não há para onde navegar). global é handler que quebrou fora do render e promessa é await sem catch — nessas duas a tela não quebra, só deixa de responder."
         rota:
           type: ["string", "null"]
         mensagem:

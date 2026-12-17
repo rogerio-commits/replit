@@ -234,6 +234,19 @@ function LinhaPessoa({ pessoa }: { pessoa: AccessSummary }) {
  * Fica junto dos acessos de propósito: é a mesma pergunta ("o que está
  * acontecendo com quem usa"), e a versão do bundle é o que liga as duas.
  */
+/**
+ * O que a pessoa viu, não o que o React chama aquilo.
+ *
+ * `global` e `promessa` são os que NÃO quebram a tela: ela fica no lugar e
+ * simplesmente deixa de responder ao clique. É o sintoma mais difícil de
+ * relatar, e por isso o mais importante de nomear aqui.
+ */
+const ESCOPO_LABEL: Record<string, string> = {
+  aplicacao: "aplicação inteira",
+  global: "clique sem resposta",
+  promessa: "carregamento sem resposta",
+};
+
 function ErrosDeTela() {
   const { data, isLoading } = useListClientErrors({ limit: 50 });
   const [aberto, setAberto] = useState(false);
@@ -285,10 +298,19 @@ function ErrosDeTela() {
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {format(new Date(e.criadoEm), "d MMM yyyy, HH:mm", { locale: ptBR })}
                     </span>
-                    {/* A casca quebrada é mais grave: não há para onde navegar. */}
-                    {e.escopo === "aplicacao" && (
-                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-red-300 text-red-700 dark:text-red-400">
-                        aplicação inteira
+                    {/* O escopo diz o que a pessoa VIU, que é o que ela vai
+                        relatar: tela de erro, ou tela que não responde. */}
+                    {e.escopo !== "pagina" && (
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[10px] px-1.5 py-0",
+                          e.escopo === "aplicacao"
+                            ? "border-red-300 text-red-700 dark:text-red-400"
+                            : "border-amber-300 text-amber-700 dark:text-amber-400",
+                        )}
+                      >
+                        {ESCOPO_LABEL[e.escopo] ?? e.escopo}
                       </Badge>
                     )}
                   </div>

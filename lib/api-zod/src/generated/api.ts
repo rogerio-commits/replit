@@ -2234,7 +2234,7 @@ export const ListClientErrorsResponseItem = zod.object({
   "email": zod.string(),
   "nome": zod.string().nullish(),
   "role": zod.string().nullish(),
-  "escopo": zod.string().describe('pagina (a área de conteúdo quebrou) ou aplicacao (a casca quebrou — mais grave, não há para onde navegar).'),
+  "escopo": zod.string().describe('pagina e aplicacao vêm do boundary (erro de render; aplicacao é mais grave, não há para onde navegar). global é handler que quebrou fora do render e promessa é await sem catch — nessas duas a tela não quebra, só deixa de responder.'),
   "rota": zod.string().nullish(),
   "mensagem": zod.string(),
   "pilha": zod.string().nullish().describe('componentStack do React — diz qual componente quebrou.'),
@@ -2249,7 +2249,7 @@ export const ListClientErrorsResponse = zod.array(ListClientErrorsResponseItem)
  * @summary Registra um erro de renderização que estourou no navegador
  */
 export const ReportClientErrorBody = zod.object({
-  "escopo": zod.enum(['pagina', 'aplicacao']).optional(),
+  "escopo": zod.enum(['pagina', 'aplicacao', 'global', 'promessa']).optional(),
   "rota": zod.string().nullish(),
   "mensagem": zod.string(),
   "pilha": zod.string().nullish()

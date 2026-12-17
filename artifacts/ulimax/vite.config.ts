@@ -42,6 +42,16 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   root: path.resolve(import.meta.dirname),
+  // Mantém o nome das funções na minificação.
+  //
+  // O `componentStack` do React é montado com o nome do componente, e nome
+  // minificado vira "at tn" -- chega registro de erro e ele não diz onde
+  // quebrou, que é o mesmo que não chegar. A alternativa seria publicar
+  // sourcemap, mas isso entrega o código-fonte a quem abrir o navegador.
+  // Isto custa alguns KB e resolve sem expor nada.
+  esbuild: {
+    keepNames: true,
+  },
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,

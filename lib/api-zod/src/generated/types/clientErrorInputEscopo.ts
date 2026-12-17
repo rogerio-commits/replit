@@ -12,4 +12,6 @@ export type ClientErrorInputEscopo = typeof ClientErrorInputEscopo[keyof typeof 
 export const ClientErrorInputEscopo = {
   pagina: 'pagina',
   aplicacao: 'aplicacao',
+  global: 'global',
+  promessa: 'promessa',
 } as const;

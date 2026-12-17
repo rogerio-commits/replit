@@ -50,7 +50,13 @@ router.post("/client-errors", async (req, res) => {
     const mensagem = texto(corpo.mensagem, 500);
     if (!mensagem) return res.status(204).end();
 
-    const escopo = corpo.escopo === "aplicacao" ? "aplicacao" : "pagina";
+    // Quatro origens, porque respondem a perguntas diferentes na hora de
+    // investigar: `pagina` e `aplicacao` vêm do boundary (erro de render),
+    // `global` de um handler que quebrou fora do render, `promessa` de um
+    // await sem catch. As duas últimas são as que não quebram a tela -- ela só
+    // deixa de responder, que é o sintoma mais difícil de relatar.
+    const ESCOPOS = ["pagina", "aplicacao", "global", "promessa"];
+    const escopo = ESCOPOS.includes(String(corpo.escopo)) ? String(corpo.escopo) : "pagina";
 
     await db.insert(clientErrorsTable).values({
       userId: u.id,

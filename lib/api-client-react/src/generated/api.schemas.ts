@@ -842,6 +842,8 @@ export type ClientErrorInputEscopo = typeof ClientErrorInputEscopo[keyof typeof 
 export const ClientErrorInputEscopo = {
   pagina: 'pagina',
   aplicacao: 'aplicacao',
+  global: 'global',
+  promessa: 'promessa',
 } as const;
 
 export interface ClientErrorInput {
@@ -860,7 +862,7 @@ export interface ClientError {
   nome?: string | null;
   /** @nullable */
   role?: string | null;
-  /** pagina (a área de conteúdo quebrou) ou aplicacao (a casca quebrou — mais grave, não há para onde navegar). */
+  /** pagina e aplicacao vêm do boundary (erro de render; aplicacao é mais grave, não há para onde navegar). global é handler que quebrou fora do render e promessa é await sem catch — nessas duas a tela não quebra, só deixa de responder. */
   escopo: string;
   /** @nullable */
   rota?: string | null;
