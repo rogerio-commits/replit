@@ -646,6 +646,64 @@ informativo**: aba de antes de 11/12/2026 não manda o cabeçalho, e não saber 
 chamada da API pagar uma consulta que já se sabe que vai falhar. **A tela
 `/acessos` em si precisa do SQL rodado** — ela seleciona a coluna.
 
+### O erro de tela avisa o servidor — 2026-12-17
+
+**O relato do Thiago voltou.** A correção de 11/12 fez a tela de erro se
+**recuperar** na troca de rota — ela não fez o erro deixar de acontecer. Então
+"continua o mesmo problema" tem duas leituras: bundle velho, ou erro real e
+repetido. E não havia como saber qual, porque o `componentDidCatch` só escrevia
+no console dele.
+
+Descartado por medição antes de mexer: **não é cache**. Em produção o
+`index.html` vem com `max-age=0, must-revalidate` e o `version.json` com
+`no-store` — conferido com `curl -I` no domínio.
+
+**"Quem está na tela é a única testemunha" era uma dependência ruim.** O botão
+de copiar só funciona se a pessoa copiar, mandar, e a mensagem sobreviver ao
+caminho. Instalador em obra, no celular, no meio do serviço, recarrega e segue o
+dia — o relato chega dias depois como "o sistema trava", sem página, sem versão
+e sem mensagem, e a investigação vira adivinhação.
+
+Agora o boundary faz `POST /api/client-errors` com escopo, rota, mensagem,
+`componentStack` e versão do bundle. A leitura (só gestor) é a seção **"Telas
+que quebraram"** em `/acessos`, junto dos acessos de propósito: é a mesma
+pergunta, e a versão do bundle é o que liga as duas — erro vindo de versão que
+não está mais no ar é aba que não recarregou, não bug.
+
+Decisões:
+
+- **`fetch` cru, não o cliente gerado.** O boundary é a última tela antes do
+  branco e não importa nada além do React justamente para não cair junto com o
+  que o fez aparecer. Usar ali a camada de dados que pode ter sido a causa seria
+  pedir para o aviso morrer nos casos em que ele mais importa.
+- **O token do Clerk chega por `window.__ulimaxToken`**, publicado pelo
+  `ClerkAuthTokenBridge`. O app autentica por Bearer; o cookie de sessão sozinho
+  *pode* bastar, mas "pode" não serve — **aviso perdido em silêncio é pior que
+  aviso nenhum**, porque passa a impressão de que existe monitoramento. Sem o
+  token, manda assim mesmo.
+- **Responde 204 sempre** e engole `42P01`: o código sobe antes do SQL rodar à
+  mão, e falha no aviso não pode virar um segundo problema por cima do primeiro.
+- Texto de fora entra com teto (mensagem 500, pilha 4000, rota 200); a versão
+  passa pelo mesmo filtro do `access_log`.
+- **A seção some quando não há erro**: seção vazia permanente vira paisagem, e
+  aí o dia em que tiver algo também passa batido.
+
+Verificado em navegador com harness isolado, não só por tipo: o POST sai com
+rota, mensagem e o `componentStack` nomeando o componente que quebrou; trocar de
+rota recupera a tela e **não** manda um segundo aviso; sem token manda sem
+`authorization`; e com o `fetch` rejeitando **e** o token quebrado a tela de erro
+continua de pé, com botão de copiar e versão. Em produção: `GET` e `POST` sem
+login devolvem 401.
+
+Tabela em `scripts/client-errors.sql`, já com RLS ligada e zero políticas — ela
+guarda mensagem de erro e pilha de componentes, que descrevem o interior do
+sistema. **Enquanto o SQL não rodar nada é gravado**, embora o app não quebre.
+
+Achado de passagem, não corrigido: corpo JSON malformado devolve **500** em vez
+de 400 em qualquer endpoint (o `SyntaxError` do `express.json()` cai no tratador
+genérico em `app.ts`). Erro de cliente lido como falha do servidor — e 500 falso
+mascara problema real justamente agora que se vai olhar o que está quebrando.
+
 ### "Tenho que dar enter para a página carregar" e "não consigo excluir" — 2026-12-11
 Relato do Thiago (`gestor_obras`): **todos** os bugs já corrigidos continuavam
 acontecendo com ele. Dez correções não desaparecem juntas — isso é um sintoma,
