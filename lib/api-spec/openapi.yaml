@@ -4462,6 +4462,11 @@ components:
           type: string
         actorEmail:
           type: string
+        actorRole:
+          description: >-
+            Papel que a pessoa tinha no momento da ação. Nulo nos registros
+            gravados antes desta coluna existir.
+          type: ["string", "null"]
         changes:
           type: ["array", "null"]
           items:

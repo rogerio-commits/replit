@@ -31,6 +31,18 @@ const ENTITY_META: Record<string, { label: string; Icon: React.FC<{ className?: 
   member:  { label: "Membro",  Icon: UserPlus },
 };
 
+// O papel de quem agiu, como ele era NO MOMENTO da ação. Registros gravados
+// antes de a coluna existir vêm nulos, e aí a linha simplesmente não mostra
+// papel nenhum — melhor do que chutar o papel atual da pessoa, que pode ter
+// mudado desde então.
+const ROLE_LABELS: Record<string, string> = {
+  gestor: "Gestor",
+  gestor_obras: "Gestor de Obras",
+  projetista_gestor: "Projetista Gestor",
+  executor: "Executor",
+  observador: "Observador",
+};
+
 const FIELD_LABELS: Record<string, string> = {
   status: "status", priority: "prioridade", assignedTo: "responsável",
   dueDate: "prazo", title: "título", name: "nome",
@@ -88,6 +100,13 @@ function AuditItem({ entry }: { entry: AuditEntry }) {
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           Por <span className="font-medium text-foreground/70">{entry.actorName}</span>
+          {entry.actorRole && (
+            <span> ({ROLE_LABELS[entry.actorRole] ?? entry.actorRole})</span>
+          )}
+          {" · "}
+          {/* O e-mail vai junto porque nome se repete: num registro de
+              exclusão, "foi o Thiago" precisa apontar para uma pessoa só. */}
+          <span className="break-all">{entry.actorEmail}</span>
           {" · "}
           {format(new Date(entry.createdAt), "dd MMM yyyy, HH:mm", { locale: ptBR })}
         </p>

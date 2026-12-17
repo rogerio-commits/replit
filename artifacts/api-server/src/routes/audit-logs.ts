@@ -36,6 +36,7 @@ router.get("/audit-logs", async (req, res) => {
       action: r.action,
       actorName: r.actorName,
       actorEmail: r.actorEmail,
+      actorRole: r.actorRole ?? null,
       changes: r.changes ?? null,
       createdAt: r.createdAt.toISOString(),
     }))

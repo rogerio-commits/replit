@@ -1447,6 +1447,11 @@ export interface AuditLog {
   action: AuditLogAction;
   actorName: string;
   actorEmail: string;
+  /**
+     * Papel que a pessoa tinha no momento da ação. Nulo nos registros gravados antes desta coluna existir.
+     * @nullable
+     */
+  actorRole?: string | null;
   /** @nullable */
   changes?: AuditLogChangesItem[] | null;
   createdAt: string;

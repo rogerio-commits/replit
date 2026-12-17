@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { projectsTable, membersTable, projectMembersTable, checklistItemsTable, siteVisitsTable, visitActionItemsTable, projectActionItemsTable, projectActionPlansTable, projectObservationsTable, tasksTable, projectPhaseHistoryTable, notificationsTable, usersTable } from "@workspace/db";
+import { projectsTable, membersTable, projectMembersTable, checklistItemsTable, siteVisitsTable, visitActionItemsTable, projectActionItemsTable, projectActionPlansTable, projectObservationsTable, tasksTable, projectPhaseHistoryTable, notificationsTable, usersTable, auditLogsTable } from "@workspace/db";
 import { requireGestor, requireExecutorOrGestor } from "../middlewares/requireAuth";
 import { logAudit, diffObjects } from "../lib/audit";
 import { runAutomations } from "../lib/automation-engine";
@@ -418,7 +418,7 @@ router.post("/projects/import", requireExecutorOrGestor, async (req, res) => {
         finalDate:  typeof row.finalDate === "string"   && row.finalDate  ? row.finalDate  : null,
         materialType,
       }).returning();
-      await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName, actorEmail: req.appUser!.email }, req.log);
+      await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role }, req.log);
       importedIds.push(project.id);
     } catch {
       errors.push({ row: i + 1, name, message: "Erro interno ao inserir" });
@@ -468,7 +468,7 @@ router.post("/projects", requireExecutorOrGestor, async (req, res) => {
 
   const actorMemberPost = await db.select({ name: membersTable.name }).from(membersTable).where(eq(membersTable.email, req.appUser!.email)).limit(1);
   const actorNamePost = actorMemberPost[0]?.name ?? req.appUser!.email.split("@")[0];
-  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName: actorNamePost, actorEmail: req.appUser!.email }, req.log);
+  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName: actorNamePost, actorEmail: req.appUser!.email, actorRole: req.appUser!.role }, req.log);
 
   return res.status(201).json(await projectRow(project, []));
 });
@@ -655,7 +655,7 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
     "entregaPrevistaDate", "entregaFinalDate",
   ]);
   const projPatchAction = body.data.status !== undefined && body.data.status !== existing.status ? "status_changed" as const : "updated" as const;
-  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: projPatchAction, actorName: actorNamePatch, actorEmail: req.appUser!.email, changes: projPatchChanges.length > 0 ? projPatchChanges : undefined }, req.log);
+  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: projPatchAction, actorName: actorNamePatch, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, changes: projPatchChanges.length > 0 ? projPatchChanges : undefined }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([project.id]);
   const taskCounts = await fetchTaskCountsByProject([project.id]);
@@ -672,10 +672,16 @@ router.delete("/projects/:id", requireExecutorOrGestor, async (req, res) => {
   const params = DeleteProjectParams.safeParse({ id: Number(req.params.id) });
   if (!params.success) return res.status(400).json({ error: "Invalid id" });
 
-  // Gestor de Obras opera em todos os projetos, mas não pode excluí-los.
-  if (req.appUser!.role === "gestor_obras") {
-    return res.status(403).json({ error: "Gestor de Obras não pode excluir projetos" });
-  }
+  // O Gestor de Obras pode excluir projetos. Antes não podia, e a tela ainda
+  // assim oferecia a lixeira — ele digitava o nome do projeto inteiro para
+  // confirmar e só então levava um 403. Decisão de 17/12/2026: em vez de
+  // esconder o botão, liberar a ação, porque quem toca a obra é quem descobre
+  // que o projeto não vai mais acontecer.
+  //
+  // A contrapartida é o rastro: toda exclusão grava no histórico quem fez, com
+  // que papel e quando (logAudit mais abaixo). `audit_logs` não tem chave
+  // estrangeira para `projects`, então o registro sobrevive à exclusão do
+  // projeto — que é justamente o único momento em que ele importa.
 
   if (req.appUser!.role === "executor") {
     const ok = await isExecutorParticipant(req.appUser!.email, params.data.id);
@@ -683,14 +689,41 @@ router.delete("/projects/:id", requireExecutorOrGestor, async (req, res) => {
   }
 
   const [projToDelete] = await db.select({ name: projectsTable.name }).from(projectsTable).where(eq(projectsTable.id, params.data.id)).limit(1);
+  if (!projToDelete) return res.status(204).send();
+
   const actorMemberDel = await db.select({ name: membersTable.name }).from(membersTable).where(eq(membersTable.email, req.appUser!.email)).limit(1);
   const actorNameDel = actorMemberDel[0]?.name ?? req.appUser!.email.split("@")[0];
 
-  await db.delete(projectsTable).where(eq(projectsTable.id, params.data.id));
-
-  if (projToDelete) {
-    await logAudit({ entityType: "project", entityId: params.data.id, entityName: projToDelete.name, action: "deleted", actorName: actorNameDel, actorEmail: req.appUser!.email }, req.log);
+  // Registro e exclusão na MESMA transação, de propósito.
+  //
+  // `logAudit` engole o próprio erro e segue — o que é aceitável para "tarefa
+  // editada", porque a tarefa continua lá para ser consultada. Para exclusão de
+  // projeto não serve: se a gravação do histórico falhasse sozinha, o projeto
+  // sumiria sem deixar quem nem quando, e não há a que recorrer depois.
+  //
+  // Aqui os dois acontecem juntos ou nenhum acontece. Exclusão sem rastro passa
+  // a ser impossível, e não apenas improvável.
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(auditLogsTable).values({
+        entityType: "project",
+        entityId: params.data.id,
+        entityName: projToDelete.name,
+        action: "deleted",
+        actorName: actorNameDel,
+        actorEmail: req.appUser!.email,
+        actorRole: req.appUser!.role,
+        changes: null,
+      });
+      await tx.delete(projectsTable).where(eq(projectsTable.id, params.data.id));
+    });
+  } catch (e) {
+    req.log.error({ err: e, projectId: params.data.id }, "Exclusao de projeto abortada: historico nao pode ser gravado");
+    return res.status(500).json({
+      error: "Não foi possível registrar a exclusão no histórico, então o projeto não foi excluído. Tente novamente.",
+    });
   }
+
   return res.status(204).send();
 });
 
@@ -709,7 +742,7 @@ router.post("/projects/:id/archive", requireExecutorOrGestor, async (req, res) =
   const actorName = actorMember[0]?.name ?? req.appUser!.email.split("@")[0];
 
   const [updated] = await db.update(projectsTable).set({ archived: true }).where(eq(projectsTable.id, params.data.id)).returning();
-  await logAudit({ entityType: "project", entityId: params.data.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email }, req.log);
+  await logAudit({ entityType: "project", entityId: params.data.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([params.data.id]);
   const taskCounts = await fetchTaskCountsByProject([params.data.id]);
@@ -731,7 +764,7 @@ router.post("/projects/:id/unarchive", requireExecutorOrGestor, async (req, res)
   const actorName = actorMember[0]?.name ?? req.appUser!.email.split("@")[0];
 
   const [updated] = await db.update(projectsTable).set({ archived: false }).where(eq(projectsTable.id, params.data.id)).returning();
-  await logAudit({ entityType: "project", entityId: params.data.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email }, req.log);
+  await logAudit({ entityType: "project", entityId: params.data.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([params.data.id]);
   const taskCounts = await fetchTaskCountsByProject([params.data.id]);
@@ -798,7 +831,7 @@ router.post("/projects/:id/approve", requireExecutorOrGestor, async (req, res) =
     });
   }
 
-  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, changes: [{ field: "approvalStatus", from: null, to: body.data.action }] }, req.log);
+  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, changes: [{ field: "approvalStatus", from: null, to: body.data.action }] }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([project.id]);
   const taskCounts = await fetchTaskCountsByProject([project.id]);

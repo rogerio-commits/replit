@@ -2154,6 +2154,7 @@ export const ListAuditLogsResponseItem = zod.object({
   "action": zod.enum(['created', 'updated', 'deleted', 'status_changed', 'assigned', 'unassigned']),
   "actorName": zod.string(),
   "actorEmail": zod.string(),
+  "actorRole": zod.string().nullish().describe('Papel que a pessoa tinha no momento da ação. Nulo nos registros gravados antes desta coluna existir.'),
   "changes": zod.array(zod.object({
   "field": zod.string(),
   "from": zod.unknown(),
