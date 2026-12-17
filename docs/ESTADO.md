@@ -814,9 +814,34 @@ mensagem idêntica à do relato, com a raiz morta.
 `translate="no"` fica como segunda trava, para quem já tenha marcado "sempre
 traduzir este site" antes da correção.
 
-**Para o Thiago especificamente:** a preferência salva no navegador dele pode
-sobreviver, então vale ele abrir o menu de tradução do Chrome e desmarcar
-"sempre traduzir" para este site.
+**`translate="no"` foi revertido no mesmo dia — era correção errada.** Dois
+motivos. Um: dependia de avisar cada profissional para desabilitar a tradução
+no próprio navegador, e quem já marcou "sempre traduzir este site" continuaria
+quebrado. **Combinado não sobrevive a gente nova entrando.** Dois, o mais
+sério: **tem gente que precisa da tradução automática** — alguém que não lê
+português, um fornecedor, um instalador estrangeiro. Proibir resolveria nosso
+bug tirando acessibilidade da pessoa, que é trocar um defeito nosso por uma
+barreira dela.
+
+**O app passou a sobreviver à tradução** (`lib/dom-tradutor.ts`, chamado no
+`main.tsx` antes de montar): `removeChild` e `insertBefore` ficam tolerantes a
+nó com pai trocado. Quando o pai real é um embrulho que está dentro do pai
+esperado (o `<font>` do Tradutor), remove o **embrulho**, que é quem de fato
+ocupa o lugar — assim não fica texto fantasma. Quando não dá para localizar,
+não faz nada e devolve o nó: sobra no máximo um pedaço de texto velho, muito
+melhor que a aplicação morta.
+
+**E não engole em silêncio:** toda atuação da rede de segurança vira registro
+no servidor, escopo `global`. O ponto não é esconder o problema, é não deixar
+que ele derrube o sistema, seguindo visível para quem investiga — remendo que
+apaga o próprio rastro é como se perde o controle. O teto e a janela do
+`relatarErro` impedem enxurrada.
+
+`lang="pt-BR"` fica, porque é verdade e tira o gatilho para quem usa o navegador
+em português. Verificado A/B no mesmo harness: **sem** proteção, `NotFoundError`
+e raiz morta; **com** proteção, erro nulo, app vivo, contador seguindo
+respondendo e um aviso registrado. Ninguém precisa mexer em configuração de
+navegador.
 
 **Lição de método.** Três dias investigando sintoma, e a causa estava numa
 linha do `index.html` que ninguém olhava porque "é SEO". Dois erros meus no
