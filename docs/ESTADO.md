@@ -731,6 +731,48 @@ quer dizer "ativa por menos de 5 minutos", não "uma chamada só". Não há
 `signOut` automático em 401 no código — o `signOut` só existe nos botões "Sair"
 do `layout.tsx`.
 
+**"E se o erro não vier nenhuma informação?" (17/12, mesmo dia).** A pergunta
+expôs dois buracos no registro que tinha subido de manhã.
+
+**Sem sourcemap**, o `componentStack` vinha minificado (`at tn`): chegava
+registro e ele não dizia onde quebrou, que é o mesmo que não chegar. Agora
+`esbuild.keepNames` preserva o nome das funções na minificação. Publicar
+sourcemap resolveria, mas entrega o código-fonte a quem abrir o navegador;
+isto custa alguns KB e não expõe nada. Conferido no bundle **publicado**.
+
+**Sem captura global**, só erro de RENDERIZAÇÃO era registrado. Erro dentro de
+um `onClick`, promessa rejeitada sem `catch` e falha de `import()` fora do
+render passavam direto — e o sintoma desses é o pior de investigar, porque a
+tela **não quebra**: ela fica no lugar e deixa de responder. "Clico no menu e
+nada muda" é exatamente isso, e não havia registro nenhum. Agora
+`window.onerror` e `unhandledrejection` também relatam, com escopo próprio
+(`global` e `promessa`).
+
+O caminho ficou único, em `lib/relatar-erro.ts`, **sem import nenhum**: o
+boundary depende dele e não pode arrastar nada junto na queda, e a parte com
+regra fica exercitável no node.
+
+Duas travas, porque erro de navegador vem em rajada: `janelaMs` corta a
+**repetição** (mesmo erro, mesma rota, 5 min) e `teto` corta a **variedade**
+(10 por carga), que é o que a janela não segura quando a tela quebra em cascata
+e a mensagem muda a cada render. Recarregar zera. Sem isso, o primeiro erro de
+verdade encheria a tabela com a mesma linha, e o registro que existe para
+explicar o problema viraria outro problema. Ruído conhecido (`ResizeObserver
+loop`, `Script error.` de extensão) é descartado e **não gasta o teto**.
+
+`textoDoErro` normaliza o que foi lançado: `throw` aceita string, objeto e
+`undefined`, e ler `.name`/`.message` direto produzia "undefined: undefined" —
+pior que nada, porque ocupa a linha, parece registro e não diz nada.
+
+A tela nomeia os escopos pelo que a pessoa **viu**, não pelo que o React chama
+aquilo: "clique sem resposta", "carregamento sem resposta".
+
+Verificado: 21 casos no node (objeto circular, rota nula, rajada de 200 erros
+distintos, ruído não gastando o teto) e, em navegador, os quatro escopos
+chegando com rota e pilha, o ruído não virando registro, o `componentStack`
+nomeando o componente, e três cliques extras no mesmo handler quebrado sem
+gerar registro novo.
+
 Achado de passagem, não corrigido: corpo JSON malformado devolve **500** em vez
 de 400 em qualquer endpoint (o `SyntaxError` do `express.json()` cai no tratador
 genérico em `app.ts`). Erro de cliente lido como falha do servidor — e 500 falso
