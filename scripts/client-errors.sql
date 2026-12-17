@@ -2,9 +2,8 @@
 --
 -- O `ErroDePagina` ja mostrava versao, pagina, hora e mensagem com botao de
 -- copiar. So que isso depende da pessoa copiar, mandar e a mensagem sobreviver
--- ao caminho -- e com um instalador em obra, no celular, no meio do servico,
--- isso nao acontece: ele recarrega, segue o dia, e o relato chega dias depois
--- como "o sistema trava". Dez bugs "voltando" para a mesma pessoa e um
+-- ao caminho -- e quem esta trabalhando nao faz isso: recarrega, segue o dia,
+-- e o relato chega dias depois como "o sistema trava". Dez bugs "voltando" para a mesma pessoa e um
 -- sintoma, nao dez.
 --
 -- Enquanto este SQL nao rodar, o app NAO quebra: a rota de gravacao engole o

@@ -6,9 +6,8 @@ import { pgTable, serial, integer, text, timestamp, index } from "drizzle-orm/pg
  * Existe porque "quem está na tela é a única testemunha" é uma dependência ruim.
  * O `ErroDePagina` já mostrava versão, página, hora e mensagem com botão de
  * copiar — mas isso só funciona se a pessoa copiar, mandar e a mensagem
- * sobreviver ao caminho. Com um instalador em obra, no celular, no meio do
- * serviço, isso não acontece: ele recarrega, segue o dia e o relato que chega
- * dias depois é "o sistema trava".
+ * sobreviver ao caminho. Quem está trabalhando não faz isso: recarrega, segue
+ * o dia, e o relato que chega dias depois é "o sistema trava".
  *
  * Dez bugs "voltando" para a mesma pessoa é um sintoma, não dez. Sem este
  * registro, o gestor refaz correção que já está no ar, que foi exatamente o

@@ -660,7 +660,7 @@ Descartado por medição antes de mexer: **não é cache**. Em produção o
 
 **"Quem está na tela é a única testemunha" era uma dependência ruim.** O botão
 de copiar só funciona se a pessoa copiar, mandar, e a mensagem sobreviver ao
-caminho. Instalador em obra, no celular, no meio do serviço, recarrega e segue o
+caminho. Quem está no meio do serviço recarrega e segue o
 dia — o relato chega dias depois como "o sistema trava", sem página, sem versão
 e sem mensagem, e a investigação vira adivinhação.
 
@@ -698,6 +698,38 @@ login devolvem 401.
 Tabela em `scripts/client-errors.sql`, já com RLS ligada e zero políticas — ela
 guarda mensagem de erro e pilha de componentes, que descrevem o interior do
 sistema. **Enquanto o SQL não rodar nada é gravado**, embora o app não quebre.
+
+**O que o `access_log` estabeleceu em 17/12.** Thiago rodava `8511e5f` às 12:13,
+o build que estava no ar naquele instante (`989f1a3` só subiu às 12:29). **Não é
+aba velha** — em 11/12 ele aparecia com `versao = null`, então houve progresso
+real. Cache também está descartado por medição (`curl -I`: `must-revalidate` no
+index, `no-store` no version.json). É erro real, em código atual.
+
+Os quatro acessos dele vêm do **mesmo navegador: Windows 10, Chrome 158,
+desktop** — não é celular em obra, e a premissa contrária, que eu tinha escrito
+nos comentários, foi corrigida.
+
+Descartado por leitura de código, com a versão fora do caminho: **laço de
+redirecionamento** (`homeForRole("gestor_obras")` é `/fila`, que o papel dele
+acessa — se a casa de um papel não fosse acessível por ele mesmo daria
+"Maximum update depth exceeded" e queda no escopo de aplicação) e **item de menu
+morto** (os cinco que ele vê — `/fila`, `/projects`, `/calendario`, `/obra`,
+`/checklist` — estão todos em `GESTOR_OBRAS_PREFIXES`).
+
+**Em aberto, e é a hipótese viva:** o boundary de **aplicação** não recebe
+`rota` e nunca se reseta, por desenho. A correção de 11/12 ensinou só o de
+**página**. Erro que estoure no `Layout`, no `RoleGate` ou no `AvisoNovaVersao`
+— que ficam fora do boundary de página — mantém o sintoma "preciso dar enter
+para carregar" idêntico ao de antes. Falta achar o que lança.
+
+**Padrão de sessão, observação sem conclusão:** duas vezes uma sessão dele parou
+e ~2 minutos depois nasceu outra, do mesmo navegador (11/12: 17:53:15 → 17:55:15;
+17/12: 12:11:54 → 12:13:07). Sessão nova do Clerk significa entrar de novo, e
+ninguém entra de novo estando dentro. Cuidado ao ler: `lastSeenAt` só avança
+fora de uma janela de 5 minutos (`JANELA_MS`), então `started_at = last_seen_at`
+quer dizer "ativa por menos de 5 minutos", não "uma chamada só". Não há
+`signOut` automático em 401 no código — o `signOut` só existe nos botões "Sair"
+do `layout.tsx`.
 
 Achado de passagem, não corrigido: corpo JSON malformado devolve **500** em vez
 de 400 em qualquer endpoint (o `SyntaxError` do `express.json()` cai no tratador
