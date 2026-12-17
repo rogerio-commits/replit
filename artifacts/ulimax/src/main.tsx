@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { setAppVersion } from "@workspace/api-client-react";
 import { ErroBoundary } from "@/components/erro-boundary";
 import { instalarCapturaGlobal } from "@/lib/relatar-erro";
+import { protegerContraTradutor } from "@/lib/dom-tradutor";
 import App from "./App";
 import "./index.css";
 
@@ -16,6 +17,14 @@ setAppVersion(__APP_VERSION__);
 // não quebra: ela simplesmente não faz nada. "Clico e não acontece" é isso.
 // Instalado antes de montar, para pegar também o que estourar na subida.
 instalarCapturaGlobal();
+
+// Antes de montar: o tradutor do navegador troca o pai de nós de texto que o
+// React controla, e o removeChild seguinte mata a RAIZ -- tela congelada, menu
+// que não responde, só recarregar resolve. Isto torna a operação tolerante em
+// vez de fatal, e registra toda vez que atua. Deixa a tradução funcionar para
+// quem precisa dela, que é o ponto: proibir tradução seria trocar um bug nosso
+// por uma barreira de acessibilidade.
+protegerContraTradutor();
 
 // Boundary da raiz, fora de tudo: pega erro no `Layout`, no roteador e no
 // provedor de autenticação — lugares onde o boundary da área de conteúdo não

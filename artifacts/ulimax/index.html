@@ -16,12 +16,21 @@
   estava, clicar no menu nao faz nada e so recarregar resolve. Reproduzido em
   harness em 17/12/2026, identico ao erro relatado.
 
-  `lang="pt-BR"` sozinho ja tira o gatilho (ninguem traduz portugues para
-  portugues). O `translate="no"` fica como segunda trava, para o caso de alguem
-  ter marcado "sempre traduzir este site" antes da correcao. Ninguem aqui
-  precisa da interface traduzida, e o preco de permitir e o React morrer.
+  `lang="pt-BR"` tira o gatilho para quem usa o navegador em portugues, e e
+  correto por si so: a interface E em portugues.
+
+  NAO ha `translate="no"` aqui de proposito. Proibir a traducao resolveria o
+  nosso problema tirando acessibilidade de quem precisa dela -- alguem que nao
+  le portugues, um fornecedor, um instalador estrangeiro --, e ainda dependeria
+  de avisar cada pessoa que ja marcou "sempre traduzir este site". Combinado
+  nao sobrevive a gente nova entrando.
+
+  Quem segura a queda e `lib/dom-tradutor.ts`, chamado no main.tsx: ele torna
+  removeChild/insertBefore tolerantes a no com pai trocado, e REGISTRA toda vez
+  que atua. A traducao continua funcionando; o que nao acontece mais e a
+  aplicacao morrer por causa dela.
 -->
-<html lang="pt-BR" translate="no">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
