@@ -59,6 +59,24 @@ import {
 const router = Router();
 
 /**
+ * Marca especificamente a falha de GRAVAR O HISTÓRICO, para distingui-la da
+ * falha de EXCLUIR dentro da mesma transação.
+ *
+ * Sem essa marca, um `catch` em volta da transação atribui ao histórico um erro
+ * que pode ser da exclusão — e foi o que aconteceu: a tela dizia "não foi
+ * possível registrar no histórico" enquanto a causa real podia ser chave
+ * estrangeira sem `ON DELETE CASCADE`, cujo nome da tabela o `app.ts` sabe
+ * mostrar. Culpar a parte errada não é só impreciso: esconde o dado que
+ * resolveria o problema.
+ */
+class HistoricoIndisponivel extends Error {
+  constructor(readonly causa: unknown) {
+    super("Falha ao gravar o historico da exclusao");
+    this.name = "HistoricoIndisponivel";
+  }
+}
+
+/**
  * É assíncrona por causa de um campo só: `prazoEntregaDate`, que depende do
  * calendário de feriados que vive no banco. O calendário fica em cache na
  * instância, então na prática isto é uma consulta a um Set — mas a conta
@@ -705,22 +723,37 @@ router.delete("/projects/:id", requireExecutorOrGestor, async (req, res) => {
   // a ser impossível, e não apenas improvável.
   try {
     await db.transaction(async (tx) => {
-      await tx.insert(auditLogsTable).values({
-        entityType: "project",
-        entityId: params.data.id,
-        entityName: projToDelete.name,
-        action: "deleted",
-        actorName: actorNameDel,
-        actorEmail: req.appUser!.email,
-        actorRole: req.appUser!.role,
-        changes: null,
-      });
+      try {
+        await tx.insert(auditLogsTable).values({
+          entityType: "project",
+          entityId: params.data.id,
+          entityName: projToDelete.name,
+          action: "deleted",
+          actorName: actorNameDel,
+          actorEmail: req.appUser!.email,
+          actorRole: req.appUser!.role,
+          changes: null,
+        });
+      } catch (e) {
+        throw new HistoricoIndisponivel(e);
+      }
       await tx.delete(projectsTable).where(eq(projectsTable.id, params.data.id));
     });
   } catch (e) {
-    req.log.error({ err: e, projectId: params.data.id }, "Exclusao de projeto abortada: historico nao pode ser gravado");
+    // Só a falha de GRAVAR o histórico vira esta resposta. Qualquer outro erro
+    // — a exclusão em si — segue para o handler do `app.ts`, que sabe traduzir
+    // 23503 em 409 **nomeando a tabela** que segurou a exclusão. Essa distinção
+    // custou uma rodada: a primeira versão culpava o histórico por qualquer
+    // falha da transação e escondia exatamente o dado que resolve o problema.
+    if (!(e instanceof HistoricoIndisponivel)) throw e;
+
+    const codigo = (e.causa as { code?: string } | null)?.code;
+    req.log.error(
+      { err: e.causa, codigo, projectId: params.data.id },
+      "Exclusao de projeto abortada: historico nao pode ser gravado",
+    );
     return res.status(500).json({
-      error: "Não foi possível registrar a exclusão no histórico, então o projeto não foi excluído. Tente novamente.",
+      error: `Não foi possível registrar a exclusão no histórico (${codigo ?? "sem código"}), então o projeto não foi excluído. Avise o gestor com esse código.`,
     });
   }
 
