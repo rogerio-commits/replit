@@ -778,6 +778,55 @@ de 400 em qualquer endpoint (o `SyntaxError` do `express.json()` cai no tratador
 genérico em `app.ts`). Erro de cliente lido como falha do servidor — e 500 falso
 mascara problema real justamente agora que se vai olhar o que está quebrando.
 
+### A causa: a página se declarava inglesa e o Chrome traduzia — 2026-12-17
+
+**Resolvido.** O erro que o Thiago mandou, pela tela de erro nova:
+
+```
+Versão: 50061d2 | Onde: /projects/2 | 17/12/2026, 11:22:38
+NotFoundError: Falha ao executar 'removeChild' em 'Node':
+O nó a ser removido não é filho deste nó.
+```
+
+A interface inteira é em português, mas o `index.html` se declarava
+**`lang="en"`**. Para quem usa o Chrome em pt-BR isso é "página em inglês,
+usuário brasileiro" — e o Chrome **traduz sozinho**. O Google Tradutor
+reescreve os nós de texto embrulhando cada um num `<font>`, ou seja, **troca o
+pai** de nós que o React controla. No próximo render em que o React tenta
+remover um desses nós de texto, o pai já não é o que ele registrou, e o
+navegador recusa.
+
+A própria mensagem dele provava o ambiente: veio **em português** ("Falha ao
+executar"), e o Chrome localiza erro de DOM pelo idioma da interface.
+
+**Isso não quebra um componente: mata a raiz.** A tela congela no estado em que
+estava, clicar no menu não faz nada, e só recarregar resolve. É exatamente
+"tenho que dar enter para a página carregar" — e explica por que **"todos os
+bugs já corrigidos continuavam acontecendo"** com ele e com mais ninguém: a
+tela dele parava de renderizar, então nenhuma correção aparecia. O boundary de
+página não salvava porque quem morre é a raiz, acima dele.
+
+Verificado antes de afirmar: harness reproduzindo o que o Tradutor faz (mover o
+nó de texto para dentro de um `<font>`) e forçando o React a remover esse nó —
+mensagem idêntica à do relato, com a raiz morta.
+
+`lang="pt-BR"` tira o gatilho (ninguém traduz português para português).
+`translate="no"` fica como segunda trava, para quem já tenha marcado "sempre
+traduzir este site" antes da correção.
+
+**Para o Thiago especificamente:** a preferência salva no navegador dele pode
+sobreviver, então vale ele abrir o menu de tradução do Chrome e desmarcar
+"sempre traduzir" para este site.
+
+**Lição de método.** Três dias investigando sintoma, e a causa estava numa
+linha do `index.html` que ninguém olhava porque "é SEO". Dois erros meus no
+caminho: a hipótese do bundle velho (descartada pelo `access_log`) e a premissa
+de que ele usava celular em obra (ele está em Chrome no Windows). O que
+realmente resolveu foi a **mensagem de erro crua** — que só chegou porque a
+tela de erro de 11/12 passou a mostrar versão, rota, hora e mensagem com botão
+de copiar. O registro no servidor (17/12) existe para a próxima vez não
+depender de alguém tirar print.
+
 ### "Tenho que dar enter para a página carregar" e "não consigo excluir" — 2026-12-11
 Relato do Thiago (`gestor_obras`): **todos** os bugs já corrigidos continuavam
 acontecendo com ele. Dez correções não desaparecem juntas — isso é um sintoma,
