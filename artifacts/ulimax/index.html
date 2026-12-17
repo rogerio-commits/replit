@@ -1,19 +1,41 @@
 <!DOCTYPE html>
-<html lang="en">
+<!--
+  lang="pt-BR" e translate="no" NAO sao detalhe de SEO: sao correcao de bug.
+
+  A interface inteira e em portugues, mas o HTML se declarava `lang="en"`.
+  Para quem usa o Chrome em pt-BR, isso e "pagina em ingles, usuario
+  brasileiro" -- e o Chrome traduz sozinho. O Google Tradutor reescreve os nos
+  de texto embrulhando cada um num <font>, ou seja, TROCA O PAI de nos que o
+  React controla. No proximo render em que o React tenta remover um desses nos
+  de texto, o pai ja nao e o que ele registrou:
+
+    NotFoundError: Failed to execute 'removeChild' on 'Node':
+    The node to be removed is not a child of this node.
+
+  E isso nao quebra um componente: mata a raiz. A tela congela no estado em que
+  estava, clicar no menu nao faz nada e so recarregar resolve. Reproduzido em
+  harness em 17/12/2026, identico ao erro relatado.
+
+  `lang="pt-BR"` sozinho ja tira o gatilho (ninguem traduz portugues para
+  portugues). O `translate="no"` fica como segunda trava, para o caso de alguem
+  ter marcado "sempre traduzir este site" antes da correcao. Ninguem aqui
+  precisa da interface traduzida, e o preco de permitir e o React morrer.
+-->
+<html lang="pt-BR" translate="no">
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <title>Ulimax — Sistema de Projetos</title>
-    <meta name="description" content="Ulimax — Sistema de Projetos — built on Replit. Update this description to reflect the app." />
+    <meta name="description" content="Acompanhamento de projetos e obras de esquadrias da Ulimax &amp; Co." />
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="Ulimax — Sistema de Projetos" />
-    <meta property="og:description" content="Ulimax — Sistema de Projetos — built on Replit. Update this description to reflect the app." />
+    <meta property="og:description" content="Acompanhamento de projetos e obras de esquadrias da Ulimax &amp; Co." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Ulimax — Sistema de Projetos" />
-    <meta name="twitter:description" content="Ulimax — Sistema de Projetos — built on Replit. Update this description to reflect the app." />
+    <meta name="twitter:description" content="Acompanhamento de projetos e obras de esquadrias da Ulimax &amp; Co." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
