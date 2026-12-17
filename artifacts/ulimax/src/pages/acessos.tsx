@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   useListAccessSummary,
   useListAccessEntries,
+  useListClientErrors,
   getListAccessEntriesQueryKey,
   type AccessSummary,
 } from "@workspace/api-client-react";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 import {
   ShieldCheck, HardHat, PencilRuler, Wrench, Eye, Search,
   Smartphone, Monitor, Tablet, ChevronDown, LogIn, CircleSlash, Clock,
-  Check, AlertTriangle,
+  Check, AlertTriangle, Bug,
 } from "lucide-react";
 
 type SystemRole = "gestor" | "gestor_obras" | "projetista_gestor" | "executor" | "observador";
@@ -222,6 +223,97 @@ function LinhaPessoa({ pessoa }: { pessoa: AccessSummary }) {
   );
 }
 
+/**
+ * Telas que quebraram no navegador de alguém.
+ *
+ * Antes disso o erro só existia no console da pessoa, que é o mesmo que lugar
+ * nenhum: o relato chegava como "o sistema trava", dias depois, sem página,
+ * sem versão e sem mensagem. Dez bugs "voltando" para a mesma pessoa é um
+ * sintoma, não dez — e sem isto o gestor refaz correção que já está no ar.
+ *
+ * Fica junto dos acessos de propósito: é a mesma pergunta ("o que está
+ * acontecendo com quem usa"), e a versão do bundle é o que liga as duas.
+ */
+function ErrosDeTela() {
+  const { data, isLoading } = useListClientErrors({ limit: 50 });
+  const [aberto, setAberto] = useState(false);
+  const total = data?.length ?? 0;
+
+  // Sem erro nenhum a seção não aparece: seção vazia permanente vira paisagem,
+  // e aí o dia em que tiver algo também passa batido.
+  if (!isLoading && total === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <button
+          type="button"
+          onClick={() => setAberto((v) => !v)}
+          className="flex items-center justify-between gap-3 w-full text-left"
+        >
+          <CardTitle className="text-base flex items-center gap-2">
+            <Bug className="h-4 w-4 text-red-600 dark:text-red-400" />
+            Telas que quebraram
+            {total > 0 && (
+              <span className="text-sm font-normal text-muted-foreground">({total})</span>
+            )}
+          </CardTitle>
+          <ChevronDown
+            className={cn("h-4 w-4 text-muted-foreground transition-transform", aberto && "rotate-180")}
+          />
+        </button>
+      </CardHeader>
+      {aberto && (
+        <CardContent className="pt-0">
+          {isLoading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-6 w-full" />)}
+            </div>
+          ) : (
+            <div className="divide-y">
+              {(data ?? []).map((e) => (
+                <div key={e.id} className="py-2.5 space-y-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="font-medium text-foreground truncate max-w-[200px]">
+                      {e.nome ?? e.email}
+                    </span>
+                    {e.role && (
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                        {ROLE_META[e.role as SystemRole]?.label ?? e.role}
+                      </Badge>
+                    )}
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {format(new Date(e.criadoEm), "d MMM yyyy, HH:mm", { locale: ptBR })}
+                    </span>
+                    {/* A casca quebrada é mais grave: não há para onde navegar. */}
+                    {e.escopo === "aplicacao" && (
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-red-300 text-red-700 dark:text-red-400">
+                        aplicação inteira
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    <span className="font-mono">{e.rota ?? "—"}</span>
+                    {e.appVersion && <> · versão <span className="font-mono">{e.appVersion}</span></>}
+                  </p>
+                  <p className="text-xs text-red-700 dark:text-red-400 break-words font-mono leading-snug">
+                    {e.mensagem}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground mt-3">
+            A <strong>versão</strong> aqui é o que separa bug real de aba velha: se o erro veio de
+            uma versão que não está mais no ar, a correção já subiu e a aba daquela pessoa é que
+            não recarregou.
+          </p>
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
 export default function AcessosPage() {
   const [busca, setBusca] = useState("");
   const { data, isLoading, isError } = useListAccessSummary();
@@ -338,6 +430,8 @@ export default function AcessosPage() {
           )}
         </CardContent>
       </Card>
+
+      <ErrosDeTela />
 
       <LogGeral />
 

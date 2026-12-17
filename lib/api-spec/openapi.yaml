@@ -2257,6 +2257,52 @@ paths:
                 items:
                   $ref: "#/components/schemas/Feriado"
 
+  /client-errors:
+    get:
+      operationId: listClientErrors
+      tags: [client-errors]
+      summary: Erros de tela registrados pelos navegadores (gestor only)
+      description: >-
+        O que quebrou, em que página, em que versão do bundle e para quem.
+        Existe porque o relato de quem está em obra chega como "o sistema
+        trava", dias depois, sem nada que permita investigar.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Erros, do mais recente para o mais antigo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClientError"
+        "403":
+          description: Forbidden
+    post:
+      operationId: reportClientError
+      tags: [client-errors]
+      summary: Registra um erro de renderização que estourou no navegador
+      description: >-
+        Chamado pelo ErroBoundary com `fetch` cru, não pelo cliente gerado: ele
+        é a última tela antes do branco e não pode depender da camada de dados
+        que pode ter sido a causa. Responde 204 em qualquer caso — falha aqui
+        não pode virar um segundo problema por cima do primeiro.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientErrorInput"
+      responses:
+        "204":
+          description: Registrado (ou descartado em silêncio)
+
   /notifications:
     get:
       operationId: listNotifications
@@ -3609,6 +3655,47 @@ components:
         tipo:
           type: string
           description: nacional, local (estadual ou municipal) ou recesso. É rótulo de tela — a conta trata todos igual, como dia não trabalhado.
+    ClientErrorInput:
+      type: object
+      required: [mensagem]
+      properties:
+        escopo:
+          type: string
+          enum: [pagina, aplicacao]
+        rota:
+          type: ["string", "null"]
+        mensagem:
+          type: string
+        pilha:
+          type: ["string", "null"]
+    ClientError:
+      type: object
+      required: [id, email, escopo, mensagem, criadoEm]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        nome:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+        escopo:
+          type: string
+          description: "pagina (a área de conteúdo quebrou) ou aplicacao (a casca quebrou — mais grave, não há para onde navegar)."
+        rota:
+          type: ["string", "null"]
+        mensagem:
+          type: string
+        pilha:
+          type: ["string", "null"]
+          description: componentStack do React — diz qual componente quebrou.
+        appVersion:
+          type: ["string", "null"]
+          description: Commit do bundle que a aba rodava. Separa bug real de aba velha.
+        criadoEm:
+          type: string
+          format: date-time
     AccessEntry:
       type: object
       required: [id, userId, email, nome, role, entrou, ultimaAtividade, dispositivo, versao]

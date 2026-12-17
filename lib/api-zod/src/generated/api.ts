@@ -2220,6 +2220,43 @@ export const ListFeriadosResponse = zod.array(ListFeriadosResponseItem)
 
 
 /**
+ * O que quebrou, em que página, em que versão do bundle e para quem. Existe porque o relato de quem está em obra chega como "o sistema trava", dias depois, sem nada que permita investigar.
+ * @summary Erros de tela registrados pelos navegadores (gestor only)
+ */
+export const listClientErrorsQueryLimitDefault = 50;
+
+export const ListClientErrorsQueryParams = zod.object({
+  "limit": zod.coerce.number().default(listClientErrorsQueryLimitDefault)
+})
+
+export const ListClientErrorsResponseItem = zod.object({
+  "id": zod.number(),
+  "email": zod.string(),
+  "nome": zod.string().nullish(),
+  "role": zod.string().nullish(),
+  "escopo": zod.string().describe('pagina (a área de conteúdo quebrou) ou aplicacao (a casca quebrou — mais grave, não há para onde navegar).'),
+  "rota": zod.string().nullish(),
+  "mensagem": zod.string(),
+  "pilha": zod.string().nullish().describe('componentStack do React — diz qual componente quebrou.'),
+  "appVersion": zod.string().nullish().describe('Commit do bundle que a aba rodava. Separa bug real de aba velha.'),
+  "criadoEm": zod.coerce.date()
+})
+export const ListClientErrorsResponse = zod.array(ListClientErrorsResponseItem)
+
+
+/**
+ * Chamado pelo ErroBoundary com `fetch` cru, não pelo cliente gerado: ele é a última tela antes do branco e não pode depender da camada de dados que pode ter sido a causa. Responde 204 em qualquer caso — falha aqui não pode virar um segundo problema por cima do primeiro.
+ * @summary Registra um erro de renderização que estourou no navegador
+ */
+export const ReportClientErrorBody = zod.object({
+  "escopo": zod.enum(['pagina', 'aplicacao']).optional(),
+  "rota": zod.string().nullish(),
+  "mensagem": zod.string(),
+  "pilha": zod.string().nullish()
+})
+
+
+/**
  * @summary List notifications for the current user
  */
 export const ListNotificationsResponseItem = zod.object({

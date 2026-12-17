@@ -178,11 +178,20 @@ function ClerkAuthTokenBridge() {
   useEffect(() => {
     if (isSignedIn) {
       setAuthTokenGetter(() => getToken());
+      // Mesmo token, alcançável sem import, para o ErroBoundary avisar o
+      // servidor quando uma tela quebra. O boundary não importa nada além do
+      // React de propósito — é a última tela antes do branco e não pode cair
+      // junto com o que a fez aparecer —, então ele não pode chamar o Clerk
+      // nem a camada de dados. Se isto não existir (quebrou antes de montar),
+      // o aviso ainda tenta pelo cookie de sessão.
+      window.__ulimaxToken = () => getToken();
     } else {
       setAuthTokenGetter(null);
+      delete window.__ulimaxToken;
     }
     return () => {
       setAuthTokenGetter(null);
+      delete window.__ulimaxToken;
     };
   }, [isSignedIn, getToken]);
 

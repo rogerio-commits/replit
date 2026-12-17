@@ -836,6 +836,48 @@ export interface Feriado {
   tipo: string;
 }
 
+export type ClientErrorInputEscopo = typeof ClientErrorInputEscopo[keyof typeof ClientErrorInputEscopo];
+
+
+export const ClientErrorInputEscopo = {
+  pagina: 'pagina',
+  aplicacao: 'aplicacao',
+} as const;
+
+export interface ClientErrorInput {
+  escopo?: ClientErrorInputEscopo;
+  /** @nullable */
+  rota?: string | null;
+  mensagem: string;
+  /** @nullable */
+  pilha?: string | null;
+}
+
+export interface ClientError {
+  id: number;
+  email: string;
+  /** @nullable */
+  nome?: string | null;
+  /** @nullable */
+  role?: string | null;
+  /** pagina (a área de conteúdo quebrou) ou aplicacao (a casca quebrou — mais grave, não há para onde navegar). */
+  escopo: string;
+  /** @nullable */
+  rota?: string | null;
+  mensagem: string;
+  /**
+     * componentStack do React — diz qual componente quebrou.
+     * @nullable
+     */
+  pilha?: string | null;
+  /**
+     * Commit do bundle que a aba rodava. Separa bug real de aba velha.
+     * @nullable
+     */
+  appVersion?: string | null;
+  criadoEm: string;
+}
+
 export interface AccessEntry {
   id: number;
   userId: number;
@@ -1870,6 +1912,10 @@ export const ListAuditLogsEntityType = {
 
 export type ListAccessEntriesParams = {
 userId?: number;
+limit?: number;
+};
+
+export type ListClientErrorsParams = {
 limit?: number;
 };
 

@@ -32,6 +32,7 @@ import burndownRouter from "./burndown";
 import chaseRouter from "./chase";
 import accessLogRouter from "./access-log";
 import feriadosRouter from "./feriados";
+import clientErrorsRouter from "./client-errors";
 
 const router: IRouter = Router();
 
@@ -45,6 +46,7 @@ router.use(requireAuth);
 
 router.use(projectsRouter);
 router.use(feriadosRouter);
+router.use(clientErrorsRouter);
 router.use(tasksRouter);
 router.use(membersRouter);
 router.use(dashboardRouter);

@@ -46,6 +46,8 @@ import type {
   ChecklistItem,
   ChecklistItemInput,
   ChecklistItemUpdate,
+  ClientError,
+  ClientErrorInput,
   CreateInviteBody,
   CustomFieldDefinition,
   CustomFieldDefinitionInput,
@@ -63,6 +65,7 @@ import type {
   ListAssistenciaTecnicaParams,
   ListAttachmentsParams,
   ListAuditLogsParams,
+  ListClientErrorsParams,
   ListCustomFieldValuesParams,
   ListCustomFieldsParams,
   ListInstallationEventsParams,
@@ -8233,6 +8236,163 @@ export function useListFeriados<TData = Awaited<ReturnType<typeof listFeriados>>
 
 
 
+
+export const getListClientErrorsUrl = (params?: ListClientErrorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/client-errors?${stringifiedParams}` : `/api/client-errors`
+}
+
+/**
+ * O que quebrou, em que página, em que versão do bundle e para quem. Existe porque o relato de quem está em obra chega como "o sistema trava", dias depois, sem nada que permita investigar.
+ * @summary Erros de tela registrados pelos navegadores (gestor only)
+ */
+export const listClientErrors = async (params?: ListClientErrorsParams, options?: RequestInit): Promise<ClientError[]> => {
+
+  return customFetch<ClientError[]>(getListClientErrorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListClientErrorsQueryKey = (params?: ListClientErrorsParams,) => {
+    return [
+    `/api/client-errors`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListClientErrorsQueryOptions = <TData = Awaited<ReturnType<typeof listClientErrors>>, TError = ErrorType<void>>(params?: ListClientErrorsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listClientErrors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListClientErrorsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listClientErrors>>> = ({ signal }) => listClientErrors(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listClientErrors>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListClientErrorsQueryResult = NonNullable<Awaited<ReturnType<typeof listClientErrors>>>
+export type ListClientErrorsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Erros de tela registrados pelos navegadores (gestor only)
+ */
+
+export function useListClientErrors<TData = Awaited<ReturnType<typeof listClientErrors>>, TError = ErrorType<void>>(
+ params?: ListClientErrorsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listClientErrors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListClientErrorsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getReportClientErrorUrl = () => {
+
+
+
+
+  return `/api/client-errors`
+}
+
+/**
+ * Chamado pelo ErroBoundary com `fetch` cru, não pelo cliente gerado: ele é a última tela antes do branco e não pode depender da camada de dados que pode ter sido a causa. Responde 204 em qualquer caso — falha aqui não pode virar um segundo problema por cima do primeiro.
+ * @summary Registra um erro de renderização que estourou no navegador
+ */
+export const reportClientError = async (clientErrorInput: ClientErrorInput, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getReportClientErrorUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      clientErrorInput,)
+  }
+);}
+
+
+
+
+export const getReportClientErrorMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportClientError>>, TError,{data: BodyType<ClientErrorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportClientError>>, TError,{data: BodyType<ClientErrorInput>}, TContext> => {
+
+const mutationKey = ['reportClientError'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportClientError>>, {data: BodyType<ClientErrorInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  reportClientError(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportClientErrorMutationResult = NonNullable<Awaited<ReturnType<typeof reportClientError>>>
+    export type ReportClientErrorMutationBody = BodyType<ClientErrorInput>
+    export type ReportClientErrorMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Registra um erro de renderização que estourou no navegador
+ */
+export const useReportClientError = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportClientError>>, TError,{data: BodyType<ClientErrorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reportClientError>>,
+        TError,
+        {data: BodyType<ClientErrorInput>},
+        TContext
+      > => {
+      return useMutation(getReportClientErrorMutationOptions(options));
+    }
 
 export const getListNotificationsUrl = () => {
 

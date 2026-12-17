@@ -43,9 +43,65 @@ export class ErroBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(erro: Error, info: { componentStack?: string | null }) {
-    // Console é o único destino que existe hoje. Fica rotulado para quem
-    // abrir o inspetor achar de primeira.
+    // Console, para quem abrir o inspetor achar de primeira.
     console.error(`[ulimax] erro (${this.props.escopo}):`, erro, info.componentStack);
+    // E o servidor, porque o console da pessoa é o mesmo que lugar nenhum.
+    // Um instalador em obra não copia, não cola e não manda: ele recarrega e
+    // segue o dia, e o relato chega dias depois como "o sistema trava".
+    this.avisarServidor(erro, info.componentStack ?? null);
+  }
+
+  /**
+   * `fetch` cru de propósito, não o cliente gerado da API.
+   *
+   * Esta é a última tela antes do branco: ela não importa nada além do React
+   * justamente para não cair junto com o que a fez aparecer. Usar aqui a mesma
+   * camada de dados que pode ter sido a causa do erro seria pedir para o aviso
+   * morrer exatamente nos casos em que ele mais importa.
+   *
+   * Falha em silêncio: avisar que falhou o aviso não ajuda ninguém, e a pessoa
+   * já está olhando uma tela quebrada.
+   */
+  private avisarServidor(erro: Error, pilha: string | null) {
+    const corpo = JSON.stringify({
+      escopo: this.props.escopo,
+      rota: this.props.rota ?? null,
+      mensagem: `${erro.name}: ${erro.message}`,
+      pilha,
+    });
+
+    const enviar = (token: string | null) => {
+      const headers: Record<string, string> = {
+        "content-type": "application/json",
+        "x-app-version": __APP_VERSION__,
+      };
+      // O app autentica por Bearer. O cookie de sessão sozinho pode bastar,
+      // mas "pode" não serve: aviso perdido em silêncio é pior que aviso
+      // nenhum, porque passa a impressão de que existe monitoramento.
+      if (token) headers.authorization = `Bearer ${token}`;
+      void fetch("/api/client-errors", {
+        method: "POST",
+        headers,
+        credentials: "include",
+        // Sobrevive à navegação: se a pessoa sair da tela no susto, o pedido
+        // não é cancelado no meio.
+        keepalive: true,
+        body: corpo,
+      }).catch(() => {});
+    };
+
+    try {
+      const getToken = window.__ulimaxToken;
+      if (getToken) {
+        // Se pegar o token falhar, manda assim mesmo: melhor um aviso sem
+        // dono do que nenhum.
+        getToken().then(enviar, () => enviar(null));
+      } else {
+        enviar(null);
+      }
+    } catch {
+      /* nada a fazer: o aviso é melhor-esforço */
+    }
   }
 
   componentDidUpdate(anterior: Props) {

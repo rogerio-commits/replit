@@ -31,3 +31,4 @@ export * from "./project-action-plans";
 export * from "./project-action-items";
 export * from "./access-log";
 export * from "./feriados";
+export * from "./client-errors";
