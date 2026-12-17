@@ -915,6 +915,45 @@ clicado é a mesma armadilha do botão cinza sem explicação.
 ## Migrações já aplicadas no Supabase
 `metrics_snapshots` (tabela) · `tasks.started_at` · `attachments.category` · `user_role` + valor `projetista_gestor` (ALTER TYPE) · `installation_events.assistencia_id` · `access_log` (0022, log de acesso) · **`access_log.app_version` (2026-12-11)** · **cascata nas chaves para `projects`/`tasks` (2026-12-10)** · **prazo contratual: `em_implantacao` no enum `project_status`, 7 colunas novas em `projects` e tabela `feriados` (2026-12-10)** · **`projects.endereco` (2026-12-10)**. Seed de demo: `scripts/seed-demo.sql` (dados [DEMO], datas relativas, bloco de limpeza no fim).
 
+### Gestor de Obras passou a poder excluir projeto — 2026-12-17
+Relato: "o Thiago não consegue excluir um projeto". Não era bug de tela: o
+servidor barrava `gestor_obras` explicitamente no `DELETE /projects/:id`. Mas
+**a tela oferecia a lixeira assim mesmo** — ela mora dentro do grupo liberado
+por `canEdit`, que inclui `gestor_obras`, sem a checagem de papel que o botão
+**Arquivar** ao lado tem. O caminho dele era: ver a lixeira → ler "ação
+irreversível" → digitar o nome inteiro do projeto → levar 403. Pior que não ter
+botão: a tela prometeu e cobrou trabalho antes de negar.
+
+**Decisão: liberar, não esconder.** Quem toca a obra é quem descobre que o
+projeto não vai mais acontecer. O bloqueio saiu do servidor; a tela não precisou
+mudar.
+
+A contrapartida é o rastro, e ele é a parte que importa:
+
+- `audit_logs.actor_role` guarda o papel que a pessoa tinha **no momento da
+  ação**, na própria linha. De propósito, em vez de consultar `users` depois:
+  papel muda, e o registro precisa continuar valendo. Nulo = gravado antes da
+  coluna existir, **não** "sem papel". SQL em `scripts/audit-actor-role.sql`.
+- `logAudit` **exige** `actorRole`. Ação nova no histórico não consegue esquecer
+  o papel em silêncio — o compilador cobra. Os 11 pontos de chamada já tinham
+  `req.appUser` em mãos.
+- **Registro e exclusão na mesma transação.** `logAudit` engole o próprio erro e
+  segue, o que serve para "tarefa editada" (a tarefa continua lá para ser
+  consultada) e **não** serve para exclusão: falha isolada da gravação deixaria
+  o projeto sumido sem quem nem quando, sem a que recorrer. Agora os dois
+  acontecem juntos ou nenhum acontece, e a tela diz que nada foi excluído.
+  Exclusão sem rastro virou impossível, não apenas improvável.
+- `/auditoria` mostra papel e e-mail junto do nome: nome se repete, e num
+  registro de exclusão precisa apontar para uma pessoa só.
+
+Quem pode excluir **não alcança o rastro**: `/auditoria` não está nas rotas do
+`gestor_obras`, a listagem geral exige papel de gestor no servidor, e não existe
+endpoint para apagar registro de auditoria.
+
+**Ordem do deploy importou:** o SQL rodou ANTES do push. Sem a coluna, todo
+insert no histórico falha — e `logAudit` engole esse erro. O histórico pararia
+de gravar em silêncio, não só as exclusões.
+
 ### Exclusão de projeto/tarefa depende de ON DELETE CASCADE
 Excluir é um `DELETE` direto na tabela — não há limpeza de filhos no código, de
 propósito: quem garante é o banco. Chave estrangeira apontando para `projects` ou
