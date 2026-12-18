@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { projectsTable, membersTable, projectMembersTable, checklistItemsTable, siteVisitsTable, visitActionItemsTable, projectActionItemsTable, projectActionPlansTable, projectObservationsTable, tasksTable, projectPhaseHistoryTable, notificationsTable, usersTable, auditLogsTable } from "@workspace/db";
 import { requireGestor, requireExecutorOrGestor } from "../middlewares/requireAuth";
-import { logAudit, diffObjects } from "../lib/audit";
+import { logAudit, diffObjects, denunciarFalhaDeHistorico, type AuditEntry } from "../lib/audit";
 import { runAutomations } from "../lib/automation-engine";
 import { carregarCalendario, prazoEntrega, marcoZero, avisoDoPrazo, contaDiasUteis } from "../lib/dias-uteis";
 import { carregarFaseDesde, faseDesdeDe } from "../lib/fase-desde";
@@ -436,7 +436,7 @@ router.post("/projects/import", requireExecutorOrGestor, async (req, res) => {
         finalDate:  typeof row.finalDate === "string"   && row.finalDate  ? row.finalDate  : null,
         materialType,
       }).returning();
-      await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role }, req.log);
+      await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, actorUserId: req.appUser!.id }, req.log);
       importedIds.push(project.id);
     } catch {
       errors.push({ row: i + 1, name, message: "Erro interno ao inserir" });
@@ -486,7 +486,7 @@ router.post("/projects", requireExecutorOrGestor, async (req, res) => {
 
   const actorMemberPost = await db.select({ name: membersTable.name }).from(membersTable).where(eq(membersTable.email, req.appUser!.email)).limit(1);
   const actorNamePost = actorMemberPost[0]?.name ?? req.appUser!.email.split("@")[0];
-  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName: actorNamePost, actorEmail: req.appUser!.email, actorRole: req.appUser!.role }, req.log);
+  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "created", actorName: actorNamePost, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, actorUserId: req.appUser!.id }, req.log);
 
   return res.status(201).json(await projectRow(project, []));
 });
@@ -673,7 +673,7 @@ router.patch("/projects/:id", requireExecutorOrGestor, async (req, res) => {
     "entregaPrevistaDate", "entregaFinalDate",
   ]);
   const projPatchAction = body.data.status !== undefined && body.data.status !== existing.status ? "status_changed" as const : "updated" as const;
-  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: projPatchAction, actorName: actorNamePatch, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, changes: projPatchChanges.length > 0 ? projPatchChanges : undefined }, req.log);
+  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: projPatchAction, actorName: actorNamePatch, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, actorUserId: req.appUser!.id, changes: projPatchChanges.length > 0 ? projPatchChanges : undefined }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([project.id]);
   const taskCounts = await fetchTaskCountsByProject([project.id]);
@@ -721,17 +721,32 @@ router.delete("/projects/:id", requireExecutorOrGestor, async (req, res) => {
   //
   // Aqui os dois acontecem juntos ou nenhum acontece. Exclusão sem rastro passa
   // a ser impossível, e não apenas improvável.
+  // `actorUserId` não é coluna de `audit_logs`: serve só para a denúncia saber
+  // de quem falar se a gravação falhar. Por isso o insert lista as colunas uma
+  // a uma em vez de espalhar este objeto — campo que não existe na tabela não
+  // deve depender de o Drizzle ignorá-lo em silêncio.
+  const entradaDeHistorico: AuditEntry = {
+    entityType: "project",
+    entityId: params.data.id,
+    entityName: projToDelete.name,
+    action: "deleted",
+    actorName: actorNameDel,
+    actorEmail: req.appUser!.email,
+    actorRole: req.appUser!.role,
+    actorUserId: req.appUser!.id,
+  };
+
   try {
     await db.transaction(async (tx) => {
       try {
         await tx.insert(auditLogsTable).values({
-          entityType: "project",
-          entityId: params.data.id,
-          entityName: projToDelete.name,
-          action: "deleted",
-          actorName: actorNameDel,
-          actorEmail: req.appUser!.email,
-          actorRole: req.appUser!.role,
+          entityType: entradaDeHistorico.entityType,
+          entityId: entradaDeHistorico.entityId,
+          entityName: entradaDeHistorico.entityName,
+          action: entradaDeHistorico.action,
+          actorName: entradaDeHistorico.actorName,
+          actorEmail: entradaDeHistorico.actorEmail,
+          actorRole: entradaDeHistorico.actorRole,
           changes: null,
         });
       } catch (e) {
@@ -752,6 +767,9 @@ router.delete("/projects/:id", requireExecutorOrGestor, async (req, res) => {
       { err: e.causa, codigo, projectId: params.data.id },
       "Exclusao de projeto abortada: historico nao pode ser gravado",
     );
+    // A pessoa da ponta vê a mensagem agora; o gestor precisa ver depois, sem
+    // depender de alguém mandar print. Mesmo caminho que o `logAudit` usa.
+    await denunciarFalhaDeHistorico(entradaDeHistorico, e.causa, req.log);
     return res.status(500).json({
       error: `Não foi possível registrar a exclusão no histórico (${codigo ?? "sem código"}), então o projeto não foi excluído. Avise o gestor com esse código.`,
     });
@@ -775,7 +793,7 @@ router.post("/projects/:id/archive", requireExecutorOrGestor, async (req, res) =
   const actorName = actorMember[0]?.name ?? req.appUser!.email.split("@")[0];
 
   const [updated] = await db.update(projectsTable).set({ archived: true }).where(eq(projectsTable.id, params.data.id)).returning();
-  await logAudit({ entityType: "project", entityId: params.data.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role }, req.log);
+  await logAudit({ entityType: "project", entityId: params.data.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, actorUserId: req.appUser!.id }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([params.data.id]);
   const taskCounts = await fetchTaskCountsByProject([params.data.id]);
@@ -797,7 +815,7 @@ router.post("/projects/:id/unarchive", requireExecutorOrGestor, async (req, res)
   const actorName = actorMember[0]?.name ?? req.appUser!.email.split("@")[0];
 
   const [updated] = await db.update(projectsTable).set({ archived: false }).where(eq(projectsTable.id, params.data.id)).returning();
-  await logAudit({ entityType: "project", entityId: params.data.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role }, req.log);
+  await logAudit({ entityType: "project", entityId: params.data.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, actorUserId: req.appUser!.id }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([params.data.id]);
   const taskCounts = await fetchTaskCountsByProject([params.data.id]);
@@ -864,7 +882,7 @@ router.post("/projects/:id/approve", requireExecutorOrGestor, async (req, res) =
     });
   }
 
-  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, changes: [{ field: "approvalStatus", from: null, to: body.data.action }] }, req.log);
+  await logAudit({ entityType: "project", entityId: project.id, entityName: project.name, action: "updated", actorName, actorEmail: req.appUser!.email, actorRole: req.appUser!.role, actorUserId: req.appUser!.id, changes: [{ field: "approvalStatus", from: null, to: body.data.action }] }, req.log);
 
   const participantsMap = await fetchParticipantsByProject([project.id]);
   const taskCounts = await fetchTaskCountsByProject([project.id]);

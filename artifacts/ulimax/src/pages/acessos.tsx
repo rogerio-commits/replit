@@ -245,6 +245,10 @@ const ESCOPO_LABEL: Record<string, string> = {
   aplicacao: "aplicação inteira",
   global: "clique sem resposta",
   promessa: "carregamento sem resposta",
+  // Único que NÃO nasce num navegador: é o servidor dizendo que não conseguiu
+  // gravar o histórico. Entra aqui porque o gestor já olha esta lista — um
+  // aviso num lugar que ninguém abre não é aviso.
+  servidor: "histórico não gravado",
 };
 
 function ErrosDeTela() {
@@ -266,7 +270,10 @@ function ErrosDeTela() {
         >
           <CardTitle className="text-base flex items-center gap-2">
             <Bug className="h-4 w-4 text-red-600 dark:text-red-400" />
-            Telas que quebraram
+            {/* Deixou de ser só "telas": o servidor também denuncia aqui quando
+                não consegue gravar o histórico. O título passou a nomear o que
+                a lista é de fato, em vez de só uma das origens. */}
+            Falhas registradas
             {total > 0 && (
               <span className="text-sm font-normal text-muted-foreground">({total})</span>
             )}
