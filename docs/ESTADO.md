@@ -954,6 +954,33 @@ endpoint para apagar registro de auditoria.
 insert no histórico falha — e `logAudit` engole esse erro. O histórico pararia
 de gravar em silêncio, não só as exclusões.
 
+### O que de fato aconteceu, e o que o silêncio custou — 2026-12-17/18
+O `alter table` **não chegou ao banco de produção** (`tem_coluna_actor_role = 0`).
+Entre o deploy e a correção, **toda** gravação de histórico falhou — não só as
+exclusões. O único sintoma foi a exclusão do Thiago não completar, e só porque
+aquela estava amarrada à transação. O resto sumiu sem deixar sinal.
+
+Duas correções saíram disso, e as duas são sobre **culpar a parte certa e não
+calar**:
+
+**O `catch` culpava o histórico por qualquer falha da transação.** O `app.ts` já
+traduz 23503 em 409 nomeando a tabela que segurou a exclusão — e esse 409 nunca
+chegava, porque o `catch` engolia antes. Agora só a falha do insert vira
+`HistoricoIndisponivel`; o resto sobe para o handler global. A mensagem do
+histórico carrega o código do Postgres (42703 = coluna inexistente, 42501 =
+permissão/RLS), então a tela diz o que investigar.
+
+**`logAudit` denuncia quando não consegue gravar.** Continua engolindo o erro de
+propósito — tarefa editada não pode deixar de ser editada porque a anotação
+falhou —, mas agora a falha vira linha em `client_errors` com escopo `servidor`,
+visível em /acessos → **Falhas registradas** (a seção deixou de se chamar "Telas
+que quebraram", porque deixou de ser só telas). O `log.warn` da Vercel ninguém
+abre; essa lista o gestor já olha. Se nem essa gravação funcionar, sobra o
+`warn` e para por aí: insistir trocaria um problema por dois.
+
+O escopo `servidor` não está na lista aceita pelo `POST /client-errors`, então
+navegador nenhum consegue se passar por servidor.
+
 ### Exclusão de projeto/tarefa depende de ON DELETE CASCADE
 Excluir é um `DELETE` direto na tabela — não há limpeza de filhos no código, de
 propósito: quem garante é o banco. Chave estrangeira apontando para `projects` ou
